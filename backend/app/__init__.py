@@ -1,0 +1,1 @@
+"""RepoRadar backend application package."""
