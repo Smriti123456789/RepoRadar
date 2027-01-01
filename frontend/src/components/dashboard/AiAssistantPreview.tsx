@@ -1,106 +1,198 @@
-import { useMemo, useState } from "react";
-import { Bot, FileCode2, Search, Sparkles } from "lucide-react";
-import { AI_QA_PRESETS, SEMANTIC_SEARCH_ITEMS } from "../../lib/sampleData";
+import { useMemo, useState, type FormEvent } from "react";
+import {
+  AlertCircle,
+  Bot,
+  Loader2,
+  Search,
+  Send,
+  Sparkles,
+} from "lucide-react";
+import { askRepoAi, type RepoAnalysis } from "../../lib/api";
 
-export function AiAssistantPreview() {
-  const [activePresetId, setActivePresetId] = useState(AI_QA_PRESETS[0].id);
+interface AiAssistantPreviewProps {
+  analysis: RepoAnalysis;
+  activeFile: { path: string; content: string } | null;
+  aiConfigured: boolean | null;
+  onSelectFile?: (path: string) => void;
+}
+
+export function AiAssistantPreview({
+  analysis,
+  activeFile,
+  aiConfigured,
+  onSelectFile,
+}: AiAssistantPreviewProps) {
   const [searchQuery, setSearchQuery] = useState("");
 
-  const activeQa =
-    AI_QA_PRESETS.find((item) => item.id === activePresetId) ?? AI_QA_PRESETS[0];
+  // Live AI state
+  const [question, setQuestion] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [liveAnswer, setLiveAnswer] = useState<{
+    question: string;
+    answer: string;
+    model: string;
+    references: string[];
+  } | null>(null);
 
-  const filteredSymbols = useMemo(() => {
+  // Honest substring path filter (never labeled semantic search)
+  const filteredFiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return SEMANTIC_SEARCH_ITEMS;
-    return SEMANTIC_SEARCH_ITEMS.filter(
-      (item) =>
-        item.symbol.toLowerCase().includes(q) ||
-        item.path.toLowerCase().includes(q) ||
-        item.tag.toLowerCase().includes(q)
-    );
-  }, [searchQuery]);
+    const files = analysis.flat_files;
+    const matches = q
+      ? files.filter((f) => f.path.toLowerCase().includes(q))
+      : files;
+    return matches.slice(0, 12);
+  }, [analysis.flat_files, searchQuery]);
+
+  const handleAsk = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = question.trim();
+    if (trimmed.length < 2) {
+      setAiError("Please enter a question.");
+      return;
+    }
+
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const res = await askRepoAi(trimmed, analysis, activeFile);
+      setLiveAnswer({
+        question: trimmed,
+        answer: res.answer,
+        model: res.model,
+        references: res.references,
+      });
+      setQuestion("");
+    } catch (err: unknown) {
+      setAiError(
+        err instanceof Error ? err.message : "Unable to reach AI backend."
+      );
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
-      {/* AI Assistant Preview */}
+      {/* Grounded AI Code Assistant (backend-only Gemini) */}
       <div className="glass-panel flex flex-col justify-between rounded-2xl p-5">
-        <div>
-          <div className="mb-4 flex items-center justify-between">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Bot className="h-4 w-4 text-violet-300" />
-              <h4 className="font-display text-sm font-semibold text-white">
-                AI Code Assistant Preview
+              <Bot className="h-4 w-4 text-[#8ED6FF]" />
+              <h4 className="font-display text-sm font-semibold text-[#EAEBF0]">
+                AI Code Assistant
               </h4>
             </div>
-            <span className="rounded-full border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] font-medium text-cyan-300">
-              Simulated Demo
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium ${
+                aiConfigured
+                  ? "border-[#8ED6FF]/35 bg-[#4CA8FF]/15 text-[#8ED6FF]"
+                  : "border-[#FF2E9F]/35 bg-[#FF2E9F]/10 text-[#FF62BA]"
+              }`}
+            >
+              {aiConfigured === true
+                ? "Gemini Connected"
+                : aiConfigured === false
+                  ? "API Key Required"
+                  : "Checking Backend"}
             </span>
           </div>
 
-          {/* Preset question pills */}
-          <div className="mb-4 flex flex-wrap gap-2">
-            {AI_QA_PRESETS.map((preset) => (
+          <form onSubmit={handleAsk} className="space-y-3">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder={`Ask about ${analysis.repository.full_name}...`}
+                aria-label="Ask AI about this repository"
+                className="flex-1 rounded-xl border border-[#8ED6FF]/25 bg-[#07060C] px-3.5 py-2.5 text-xs text-[#EAEBF0] placeholder:text-[#A1A6B5]/70 focus:border-[#8ED6FF] focus:outline-none"
+              />
               <button
-                key={preset.id}
-                type="button"
-                onClick={() => setActivePresetId(preset.id)}
-                className={`rounded-lg border px-2.5 py-1 text-[11px] transition cursor-pointer ${
-                  preset.id === activeQa.id
-                    ? "border-cyan-400/60 bg-cyan-500/15 text-cyan-200"
-                    : "border-slate-800 bg-slate-950/70 text-slate-400 hover:text-slate-200"
-                }`}
+                type="submit"
+                disabled={aiLoading}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#8ED6FF]/45 bg-[#4CA8FF]/25 px-4 py-2 text-xs font-medium text-[#EAEBF0] transition hover:border-[#FF2E9F]/60 hover:bg-[#4CA8FF]/40 disabled:opacity-50 cursor-pointer"
               >
-                {preset.question}
+                {aiLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Send className="h-3.5 w-3.5" />
+                )}
+                Ask
               </button>
-            ))}
-          </div>
-
-          {/* Chat exchange */}
-          <div className="space-y-3 rounded-xl border border-slate-800/80 bg-[#050610] p-4">
-            <div className="rounded-lg border border-violet-500/20 bg-violet-950/25 px-3.5 py-2.5">
-              <p className="font-mono text-[10px] text-violet-300 uppercase">
-                User
-              </p>
-              <p className="mt-1 text-xs text-slate-100">{activeQa.question}</p>
             </div>
 
-            <div className="rounded-lg border border-cyan-500/25 bg-cyan-950/15 px-3.5 py-2.5">
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="h-3 w-3 text-cyan-300" />
-                <p className="font-mono text-[10px] text-cyan-300 uppercase">
-                  RepoRadar
-                </p>
+            {aiError && (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-950/25 p-3 text-xs text-amber-200">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{aiError}</span>
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-200">
-                {activeQa.answer}
+            )}
+
+            {liveAnswer && (
+              <div className="space-y-3 rounded-xl border border-[#8ED6FF]/16 bg-[#07060C] p-4">
+                <div className="rounded-lg border border-[#FF2E9F]/25 bg-[#FF2E9F]/10 px-3.5 py-2.5">
+                  <p className="font-mono text-[10px] text-[#FF62BA] uppercase">
+                    You
+                  </p>
+                  <p className="mt-1 text-xs text-[#EAEBF0]">
+                    {liveAnswer.question}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-[#8ED6FF]/25 bg-[#4CA8FF]/15 px-3.5 py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 font-mono text-[10px] text-[#8ED6FF] uppercase">
+                      <Sparkles className="h-3 w-3" />
+                      RepoRadar AI
+                    </span>
+                    <span className="font-mono text-[10px] text-[#A1A6B5]">
+                      {liveAnswer.model}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-slate-200">
+                    {liveAnswer.answer}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {!liveAnswer && !aiError && (
+              <p className="text-xs leading-relaxed text-slate-400">
+                Questions are sent strictly to the FastAPI backend and grounded
+                in{" "}
+                <span className="font-mono text-slate-200">
+                  {analysis.repository.full_name}
+                </span>
+                {activeFile ? (
+                  <>
+                    {" "}
+                    and currently open{" "}
+                    <span className="font-mono text-cyan-300">
+                      {activeFile.path}
+                    </span>
+                  </>
+                ) : null}
+                . If `GEMINI_API_KEY` is missing in `backend/.env`, an explicit
+                setup error is shown instead of fabricated text.
               </p>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {activeQa.references.map((ref) => (
-                  <span
-                    key={ref}
-                    className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900/90 px-2 py-0.5 font-mono text-[10px] text-cyan-200"
-                  >
-                    <FileCode2 className="h-3 w-3 text-violet-300" />
-                    {ref}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
+            )}
+          </form>
         </div>
       </div>
 
-      {/* Semantic Search Preview */}
+      {/* Honest Repository File Path Search */}
       <div className="glass-panel rounded-2xl p-5">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Search className="h-4 w-4 text-cyan-300" />
             <h4 className="font-display text-sm font-semibold text-white">
-              Semantic Code Search Preview
+              Repository File Search
             </h4>
           </div>
           <span className="font-mono text-[10px] text-slate-400">
-            Sample Vector Index
+            Path substring filter ({analysis.flat_files.length} indexed)
           </span>
         </div>
 
@@ -110,38 +202,40 @@ export function AiAssistantPreview() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter sample symbols (e.g. auth, graph, ingest)..."
-            className="w-full rounded-xl border border-violet-500/25 bg-[#050610] py-2.5 pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none"
+            placeholder="Filter file paths (e.g. README, api, test)..."
+            aria-label="Filter repository file paths"
+            className="w-full rounded-xl border border-[#8ED6FF]/25 bg-[#07060C] py-2.5 pr-3 pl-9 text-xs text-[#EAEBF0] placeholder:text-[#A1A6B5]/70 focus:border-[#8ED6FF] focus:outline-none"
           />
         </label>
 
-        <div className="mt-3 space-y-2">
-          {filteredSymbols.map((item) => (
-            <div
-              key={item.path}
-              className="flex items-center justify-between gap-3 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3.5 py-2.5"
-            >
-              <div className="min-w-0">
-                <p className="truncate font-mono text-xs font-medium text-cyan-200">
-                  {item.symbol}
-                </p>
-                <p className="truncate font-mono text-[10px] text-slate-400">
-                  {item.path}
-                </p>
-              </div>
-              <div className="shrink-0 text-right">
-                <span className="rounded bg-violet-500/15 px-2 py-0.5 text-[10px] font-medium text-violet-200">
-                  {item.tag}
+        <div className="mt-3 max-h-[280px] space-y-1.5 overflow-y-auto">
+          {filteredFiles.map((file) => {
+            const filename = file.path.split("/").pop() ?? file.path;
+            const kb = Math.max(0.1, file.size / 1024).toFixed(1);
+            return (
+              <button
+                key={file.path}
+                type="button"
+                onClick={() => onSelectFile?.(file.path)}
+                className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3.5 py-2 text-left transition hover:border-cyan-400/40 cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-xs font-medium text-cyan-200">
+                    {filename}
+                  </p>
+                  <p className="truncate font-mono text-[10px] text-slate-400">
+                    {file.path}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded bg-slate-800/80 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                  {kb} KB
                 </span>
-                <p className="mt-1 font-mono text-[10px] text-cyan-300/80">
-                  {item.match}
-                </p>
-              </div>
-            </div>
-          ))}
-          {filteredSymbols.length === 0 && (
+              </button>
+            );
+          })}
+          {filteredFiles.length === 0 && (
             <p className="py-6 text-center text-xs text-slate-500">
-              No sample symbols match "{searchQuery}".
+              No file paths match &ldquo;{searchQuery}&rdquo;.
             </p>
           )}
         </div>

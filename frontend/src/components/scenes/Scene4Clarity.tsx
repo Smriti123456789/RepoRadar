@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ArchitectureGraph } from "../dashboard/ArchitectureGraph";
 import { ScrollScrubVideo } from "../animations/ScrollScrubVideo";
+import { ARCHITECTURE_EDGES, ARCHITECTURE_NODES } from "../../lib/sampleData";
 import { ensureGsapRegistered, gsap } from "../../lib/gsapConfig";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 
@@ -147,7 +148,12 @@ export function Scene4Clarity() {
             aria-hidden="true"
           />
           <div className="relative">
-            <ArchitectureGraph heightClass="h-[380px] sm:h-[420px]" interactive={false} />
+            <ArchitectureGraph
+              heightClass="h-[380px] sm:h-[420px]"
+              interactive={false}
+              nodes={ARCHITECTURE_NODES}
+              edges={ARCHITECTURE_EDGES}
+            />
           </div>
         </div>
       </div>

@@ -44,9 +44,10 @@ export function ThreeAtmosphere() {
     const colors = new Float32Array(particleCount * 3);
 
     const palette = [
-      new THREE.Color("#8b5cf6"), // electric violet
-      new THREE.Color("#22d3ee"), // cyan
-      new THREE.Color("#3b82f6"), // electric blue
+      new THREE.Color("#38D9F5"), // electric cyan
+      new THREE.Color("#7EE8FF"), // ice cyan highlight
+      new THREE.Color("#FF2E9F"), // hot neon pink
+      new THREE.Color("#FF62BA"), // bright rose highlight
     ];
 
     const cols = isMobile ? 8 : 12;
@@ -105,10 +106,10 @@ export function ThreeAtmosphere() {
     const points = new THREE.Points(geometry, material);
     scene.add(points);
 
-    // Subtle structural ring frame that appears during Scene 3-4 transformation
-    const ringGeo = new THREE.RingGeometry(4.6, 4.68, 96);
+    // Dual counter-rotating cyan & neon-pink rings during transformation
+    const ringGeo = new THREE.RingGeometry(4.6, 4.7, 96);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x22d3ee,
+      color: 0x38d9f5,
       transparent: true,
       opacity: 0,
       side: THREE.DoubleSide,
@@ -116,6 +117,17 @@ export function ThreeAtmosphere() {
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     scene.add(ring);
+
+    const pinkRingGeo = new THREE.RingGeometry(5.1, 5.18, 96);
+    const pinkRingMat = new THREE.MeshBasicMaterial({
+      color: 0xff2e9f,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    });
+    const pinkRing = new THREE.Mesh(pinkRingGeo, pinkRingMat);
+    scene.add(pinkRing);
 
     let scrollRatio = 0;
     let smoothedScroll = 0;
@@ -175,10 +187,15 @@ export function ThreeAtmosphere() {
       const ringPeak =
         smoothstep(0.38, 0.56, smoothedScroll) *
         (1 - smoothstep(0.75, 0.92, smoothedScroll));
-      ringMat.opacity = ringPeak * 0.34;
+      ringMat.opacity = ringPeak * 0.42;
       ring.scale.setScalar(0.85 + ringPeak * 0.45);
       ring.rotation.z = t * 0.18 + smoothedScroll * 2.5;
       ring.rotation.x = Math.sin(smoothedScroll * Math.PI) * 0.45;
+
+      pinkRingMat.opacity = ringPeak * 0.36;
+      pinkRing.scale.setScalar(0.9 + ringPeak * 0.48);
+      pinkRing.rotation.z = -t * 0.14 - smoothedScroll * 2.1;
+      pinkRing.rotation.y = Math.cos(smoothedScroll * Math.PI) * 0.38;
 
       points.rotation.y = t * 0.02 + smoothedScroll * 1.15;
       points.rotation.x =
@@ -198,6 +215,8 @@ export function ThreeAtmosphere() {
       material.dispose();
       ringGeo.dispose();
       ringMat.dispose();
+      pinkRingGeo.dispose();
+      pinkRingMat.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -210,7 +229,7 @@ export function ThreeAtmosphere() {
   return (
     <div
       ref={containerRef}
-      className="pointer-events-none fixed inset-0 z-10 opacity-85"
+      className="pointer-events-none fixed inset-0 z-10 opacity-50"
       aria-hidden="true"
     />
   );

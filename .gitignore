@@ -10,19 +10,22 @@ venv/
 env/
 ENV/
 
-# Build Outputs
+# Build Outputs & Caches
 frontend/dist/
 frontend/dist-ssr/
+*.tsbuildinfo
 *.local
 
-# Environment Variables
+# Local Video Backup (keep optimized reporadar-cinematic.mp4 tracked)
+frontend/public/assets/videos/*.original.mp4
+frontend/public/assets/videos/*.opt.mp4
+
+# Environment Variables & Secrets
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-frontend/.env
-backend/.env
+.env.*
+!.env.example
+!frontend/.env.example
+!backend/.env.example
 
 # Logs
 logs/

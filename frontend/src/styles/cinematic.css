@@ -1,28 +1,40 @@
 @layer base {
   :root {
-    --font-display: "Space Grotesk", system-ui, sans-serif;
-    --font-sans: "Inter", system-ui, sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --font-display: "Sora", system-ui, sans-serif;
+    --font-sans: "DM Sans", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-    /* RepoRadar midnight navy, violet & cyan design tokens */
-    --rr-bg-void: #040611;
-    --rr-bg-navy: #070b1c;
-    --rr-bg-surface: #0c1229;
-    --rr-violet: #8b5cf6;
-    --rr-violet-bright: #a78bfa;
-    --rr-cyan: #22d3ee;
-    --rr-blue: #3b82f6;
+    /* Refined Plum × Soft Pink × Lavender Palette */
+    --rr-bg-void: #0e0b16;
+    --rr-bg-plum: #1b1328;
+    --rr-bg-card: #231932;
+    --rr-border: rgba(216, 180, 254, 0.16);
+    --rr-pink: #f5a3cc;
+    --rr-lavender: #c9b2f7;
+    --rr-pearl: #f6f4fa;
+    --rr-muted: #9f96b3;
   }
 
   html {
     background-color: var(--rr-bg-void);
-    color: #f1f5f9;
+    color: var(--rr-pearl);
     font-family: var(--font-sans);
     scroll-behavior: auto;
   }
 
-  h1, h2, h3, .font-display {
+  body {
+    background:
+      radial-gradient(ellipse 75% 50% at 10% 10%, rgba(120, 48, 92, 0.32), transparent 65%),
+      radial-gradient(ellipse 65% 45% at 88% 12%, rgba(92, 58, 138, 0.24), transparent 65%),
+      var(--rr-bg-void);
+  }
+
+  h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+  }
+
+  body, p, button, input, a, .font-sans {
+    font-family: var(--font-sans);
   }
 
   code, pre, .font-mono {
@@ -30,62 +42,104 @@
   }
 }
 
+.rr-hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.3rem, 4.8vw, 4.25rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+
+.rr-scene-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 3.6vw, 3.2rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.rr-lead {
+  font-family: var(--font-sans);
+  font-size: clamp(0.95rem, 1.2vw, 1.1rem);
+  line-height: 1.6;
+}
+
+.rr-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.rr-neon-cyan {
+  color: #f6f4fa;
+}
+
+.rr-neon-pink {
+  background: linear-gradient(90deg, #f7b2d9 0%, #d8b4fe 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Soft plum panel matching the reference design */
+.glass-panel {
+  background: rgba(31, 22, 46, 0.86);
+  border: 1px solid var(--rr-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 14px 36px rgba(6, 4, 14, 0.45);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glass-panel:hover {
+  border-color: rgba(245, 163, 204, 0.3);
+}
+
 @keyframes subtle-breathe {
   0%, 100% {
-    transform: translateY(0px) scale(1);
+    transform: translateY(0px);
   }
   50% {
-    transform: translateY(-4px) scale(1.008);
+    transform: translateY(-3px);
   }
 }
 
-@keyframes monitor-flicker {
-  0%, 100% {
-    opacity: 0.72;
-  }
-  50% {
-    opacity: 0.96;
-  }
-}
-
-@keyframes scan-pulse {
+@keyframes gentle-shimmer {
   0% {
-    transform: scale(0.88);
-    opacity: 0.85;
-  }
-  70% {
-    transform: scale(1.18);
-    opacity: 0.15;
+    transform: translateX(-100%);
   }
   100% {
-    transform: scale(1.24);
-    opacity: 0;
+    transform: translateX(200%);
   }
 }
 
-@keyframes radar-sweep {
-  from {
-    transform: rotate(0deg);
+@keyframes sparkle-twinkle {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(0.85) rotate(0deg);
   }
-  to {
-    transform: rotate(360deg);
+  50% {
+    opacity: 0.95;
+    transform: scale(1.18) rotate(12deg);
   }
 }
 
 .animate-breathe {
-  animation: subtle-breathe 4.6s ease-in-out infinite;
+  animation: subtle-breathe 5.2s ease-in-out infinite;
 }
 
-.animate-monitor-glow {
-  animation: monitor-flicker 3.2s ease-in-out infinite;
+.animate-shimmer {
+  animation: gentle-shimmer 2.1s ease-in-out infinite;
 }
 
-.animate-scan-pulse {
-  animation: scan-pulse 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+.animate-sparkle {
+  animation: sparkle-twinkle 3.6s ease-in-out infinite;
 }
 
-.animate-radar-sweep {
-  animation: radar-sweep 8s linear infinite;
+.animate-sparkle-delay {
+  animation: sparkle-twinkle 4.4s ease-in-out 1.4s infinite;
 }
 
 .character-vignette {
@@ -93,78 +147,24 @@
   mask-image: radial-gradient(ellipse 76% 84% at 50% 48%, #000 58%, transparent 100%);
 }
 
-.glass-panel {
-  background: linear-gradient(145deg, rgba(12, 18, 41, 0.84), rgba(5, 8, 22, 0.92));
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(139, 92, 246, 0.28);
-  box-shadow: 0 24px 64px rgba(2, 4, 16, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-}
-
-.scan-beam {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(34, 211, 238, 0.05) 35%,
-    rgba(34, 211, 238, 0.55) 50%,
-    rgba(139, 92, 246, 0.45) 54%,
-    transparent 100%
-  );
-}
-
-/* React Flow dark theme overrides */
+/* Soft dark plum React Flow controls */
 .react-flow__controls-button {
-  background-color: #0b0d1d !important;
-  border-bottom-color: rgba(139, 92, 246, 0.25) !important;
-  color: #cbd5e1 !important;
-  fill: #cbd5e1 !important;
+  background-color: #1a1326 !important;
+  border-bottom-color: rgba(216, 180, 254, 0.14) !important;
+  color: #e9e2f5 !important;
+  fill: #e9e2f5 !important;
 }
 
 .react-flow__controls-button:hover {
-  background-color: #171936 !important;
-  color: #22d3ee !important;
-}
-
-@keyframes code-scroll {
-  0% {
-    transform: translateY(0%);
-  }
-  100% {
-    transform: translateY(-50%);
-  }
-}
-
-@keyframes ambient-beam {
-  0%, 100% {
-    transform: translateX(-8%) skewX(-18deg);
-    opacity: 0.28;
-  }
-  50% {
-    transform: translateX(8%) skewX(-18deg);
-    opacity: 0.52;
-  }
-}
-
-.animate-code-scroll {
-  animation: code-scroll 14s linear infinite;
-}
-
-.animate-ambient-beam {
-  animation: ambient-beam 9s ease-in-out infinite;
-}
-
-.scene-3d-stage {
-  perspective: 1400px;
-  transform-style: preserve-3d;
+  background-color: #281d3a !important;
+  color: #f5a3cc !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-breathe,
-  .animate-monitor-glow,
-  .animate-scan-pulse,
-  .animate-radar-sweep,
-  .animate-code-scroll,
-  .animate-ambient-beam {
+  .animate-shimmer,
+  .animate-sparkle,
+  .animate-sparkle-delay {
     animation: none !important;
   }
 }

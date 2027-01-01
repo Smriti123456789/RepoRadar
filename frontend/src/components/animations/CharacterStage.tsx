@@ -21,9 +21,9 @@ const POSE_IMAGES: Record<SoraPose, string> = {
 };
 
 const GLOW_CLASSES: Record<NonNullable<CharacterStageProps["glowColor"]>, string> = {
-  violet: "from-violet-600/35 via-purple-500/15 to-transparent",
-  cyan: "from-cyan-400/35 via-blue-500/20 to-transparent",
-  blue: "from-blue-500/35 via-violet-500/15 to-transparent",
+  violet: "from-[#FF2E9F]/28 via-[#4CA8FF]/16 to-transparent",
+  cyan: "from-[#8ED6FF]/30 via-[#4CA8FF]/18 to-transparent",
+  blue: "from-[#4CA8FF]/32 via-[#FF2E9F]/14 to-transparent",
 };
 
 export function CharacterStage({
@@ -41,7 +41,7 @@ export function CharacterStage({
         aria-hidden="true"
       />
       <div
-        className={`relative overflow-hidden rounded-2xl border border-violet-400/20 bg-[#05050a]/80 shadow-[0_24px_64px_rgba(6,6,24,0.85)] ${
+        className={`relative overflow-hidden rounded-2xl border border-[#8ED6FF]/25 bg-[#090C12]/90 shadow-[0_24px_64px_rgba(0,0,0,0.85)] ${
           breathe ? "animate-breathe" : ""
         }`}
       >
@@ -51,9 +51,9 @@ export function CharacterStage({
           className="character-vignette block h-full w-full object-cover object-top"
           loading="lazy"
         />
-        {/* Subtle monitor-light reflection sweep */}
+        {/* Subtle cerulean-to-rose rim reflection */}
         <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-violet-950/30 via-transparent to-cyan-400/10"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#4CA8FF]/20 via-transparent to-[#FF2E9F]/12"
           aria-hidden="true"
         />
       </div>

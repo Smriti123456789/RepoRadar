@@ -47,13 +47,31 @@ export function CinematicVideoSection() {
     const video = videoRef.current;
     if (!section || !video) return;
 
-    const onCanPlay = () => setIsLoaded(true);
+    const SEEK_EPSILON = 0.025; // ~1.5 frames at 60fps; prevents redundant micro-seeks
+    let active = true;
+    let rafId = 0;
+    let watchdogId = 0;
+    let targetTime = 0;
+    let isBuffered = video.readyState >= 2;
+    let hasMetadata = video.readyState >= 1 && Number.isFinite(video.duration);
+
+    const markReady = () => {
+      if (video.readyState >= 2) {
+        isBuffered = true;
+        setIsLoaded(true);
+      }
+      if (video.readyState >= 1 && Number.isFinite(video.duration)) {
+        hasMetadata = true;
+      }
+    };
+
     const onError = () => {
       setHasError(true);
       setIsLoaded(false);
     };
 
-    video.addEventListener("canplay", onCanPlay);
+    video.addEventListener("canplay", markReady);
+    video.addEventListener("canplaythrough", markReady);
     video.addEventListener("error", onError);
 
     if (video.readyState >= 2) {
@@ -62,32 +80,102 @@ export function CinematicVideoSection() {
 
     if (reducedMotion) {
       return () => {
-        video.removeEventListener("canplay", onCanPlay);
+        video.removeEventListener("canplay", markReady);
+        video.removeEventListener("canplaythrough", markReady);
         video.removeEventListener("error", onError);
       };
     }
 
     ensureGsapRegistered();
 
-    let ctx: gsap.Context | null = null;
-    let videoSt: ScrollTrigger | null = null;
-    let rafId = 0;
-    let targetTime = 0;
-    let active = true;
-
-    const smoothSeek = () => {
-      if (!active) return;
-      if (video.duration && Number.isFinite(video.duration)) {
-        const diff = targetTime - video.currentTime;
-        if (Math.abs(diff) > 0.01 && !video.seeking) {
-          const next = video.currentTime + diff * 0.25;
-          video.currentTime = Math.min(video.duration, Math.max(0, next));
-        }
+    // Demand-driven bidirectional seek scheduler:
+    // - Never overlaps seek requests (checks native video.seeking)
+    // - Zero trailing exponential micro-seeks (jumps straight to GSAP-scrubbed targetTime)
+    // - Self-heals via seeked event + short watchdog timer so reversals never stall
+    const clearWatchdog = () => {
+      if (watchdogId) {
+        window.clearTimeout(watchdogId);
+        watchdogId = 0;
       }
-      rafId = requestAnimationFrame(smoothSeek);
     };
 
-    // Pin section & choreograph both video.currentTime and HTML overlays
+    const commitSeek = () => {
+      rafId = 0;
+      if (!active || !hasMetadata || !isBuffered) return;
+
+      const duration = video.duration;
+      if (!Number.isFinite(duration) || duration <= 0) return;
+
+      const clamped = Math.min(duration, Math.max(0, targetTime));
+      if (Math.abs(clamped - video.currentTime) <= SEEK_EPSILON) {
+        return;
+      }
+
+      if (video.seeking) {
+        // Decoder is busy; wait for seeked event with a short safety watchdog
+        if (!watchdogId) {
+          watchdogId = window.setTimeout(() => {
+            watchdogId = 0;
+            if (active && !rafId) {
+              rafId = requestAnimationFrame(commitSeek);
+            }
+          }, 95);
+        }
+        return;
+      }
+
+      clearWatchdog();
+      video.currentTime = clamped;
+    };
+
+    const scheduleSeek = (progress: number) => {
+      if (!hasMetadata || !Number.isFinite(video.duration) || video.duration <= 0) {
+        return;
+      }
+      targetTime = Math.min(video.duration, Math.max(0, progress * video.duration));
+      if (!rafId) {
+        rafId = requestAnimationFrame(commitSeek);
+      }
+      // Guarantee exact final settle seek when scrolling stops or reverses rapidly
+      clearWatchdog();
+      watchdogId = window.setTimeout(() => {
+        watchdogId = 0;
+        if (active && !rafId) {
+          rafId = requestAnimationFrame(commitSeek);
+        }
+      }, 120);
+    };
+
+    const onSeeked = () => {
+      clearWatchdog();
+      if (!active || !hasMetadata || !Number.isFinite(video.duration)) return;
+      if (Math.abs(targetTime - video.currentTime) > SEEK_EPSILON && !rafId) {
+        rafId = requestAnimationFrame(commitSeek);
+      }
+    };
+
+    const updateHud = (p: number) => {
+      if (progressLineRef.current) {
+        progressLineRef.current.style.width = `${(p * 100).toFixed(2)}%`;
+      }
+
+      // Drive scanning percentage during Beat 4 (0.50 -> 0.66)
+      const scanP = Math.min(1, Math.max(0, (p - 0.5) / 0.16));
+      if (scanPctRef.current) {
+        scanPctRef.current.textContent = `${Math.round(scanP * 100)}%`;
+      }
+      if (scanFillRef.current) {
+        scanFillRef.current.style.width = `${(scanP * 100).toFixed(1)}%`;
+      }
+    };
+
+    video.addEventListener("seeked", onSeeked);
+
+    // Unified playhead proxy shares the EXACT same GSAP scrub curve as the overlays
+    const playhead = { progress: 0 };
+    let ctx: gsap.Context | null = null;
+    let videoSt: ScrollTrigger | null = null;
+
     ctx = gsap.context(() => {
       const tl = gsap.timeline({
         defaults: { ease: "power2.inOut" },
@@ -96,32 +184,35 @@ export function CinematicVideoSection() {
           start: "top top",
           end: "+=520%",
           pin: true,
-          scrub: true,
+          scrub: 0.6,
           anticipatePin: 1,
-          onUpdate: (self) => {
+          invalidateOnRefresh: true,
+          onRefresh: (self) => {
             const p = Math.min(1, Math.max(0, self.progress));
-
-            if (video.duration && Number.isFinite(video.duration)) {
-              targetTime = p * video.duration;
-            }
-
-            if (progressLineRef.current) {
-              progressLineRef.current.style.width = `${(p * 100).toFixed(2)}%`;
-            }
-
-            // Drive scanning percentage during Beat 4 (0.50 -> 0.66)
-            const scanP = Math.min(1, Math.max(0, (p - 0.5) / 0.16));
-            if (scanPctRef.current) {
-              scanPctRef.current.textContent = `${Math.round(scanP * 100)}%`;
-            }
-            if (scanFillRef.current) {
-              scanFillRef.current.style.width = `${(scanP * 100).toFixed(1)}%`;
-            }
+            updateHud(p);
+            scheduleSeek(p);
           },
         },
       });
 
       videoSt = tl.scrollTrigger ?? null;
+
+      // Single linear master tween (0 -> 100) keeps video.currentTime 1:1 with overlays
+      tl.fromTo(
+        playhead,
+        { progress: 0 },
+        {
+          progress: 1,
+          duration: 100,
+          ease: "none",
+          onUpdate: () => {
+            const p = Math.min(1, Math.max(0, playhead.progress));
+            updateHud(p);
+            scheduleSeek(p);
+          },
+        },
+        0
+      );
 
       // Normalized 0..100 timeline matching 0..1 scroll progress
       // Beat 1 (0 -> 16): Beginning — ARIA confused
@@ -193,24 +284,36 @@ export function CinematicVideoSection() {
 
     const onLoadedMetadata = () => {
       video.pause();
-      setIsLoaded(true);
+      markReady();
       ScrollTrigger.refresh();
+      if (videoSt) {
+        const p = Math.min(1, Math.max(0, videoSt.progress));
+        playhead.progress = p;
+        updateHud(p);
+        scheduleSeek(p);
+      }
     };
 
     video.addEventListener("loadedmetadata", onLoadedMetadata);
     if (video.readyState >= 1) {
-      video.pause();
-      setIsLoaded(true);
+      onLoadedMetadata();
     }
 
-    rafId = requestAnimationFrame(smoothSeek);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (active) ScrollTrigger.refresh();
+      });
+    }
 
     return () => {
       active = false;
-      cancelAnimationFrame(rafId);
-      video.removeEventListener("canplay", onCanPlay);
+      clearWatchdog();
+      if (rafId) cancelAnimationFrame(rafId);
+      video.removeEventListener("canplay", markReady);
+      video.removeEventListener("canplaythrough", markReady);
       video.removeEventListener("error", onError);
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
+      video.removeEventListener("seeked", onSeeked);
       videoSt?.kill();
       ctx?.revert();
     };
@@ -220,7 +323,7 @@ export function CinematicVideoSection() {
     <section
       id="cinematic-film"
       ref={sectionRef}
-      className="relative h-screen w-full overflow-hidden bg-[#040611]"
+      className="relative h-screen w-full overflow-hidden bg-[#07060C]"
     >
       {/* FULL-SCREEN SCROLL-CONTROLLED VIDEO LAYER (100vw x 100vh) */}
       <video
@@ -235,8 +338,36 @@ export function CinematicVideoSection() {
       />
 
       {/* Atmospheric midnight-navy, violet & cyan gradient veil (keeps ARIA clearly visible) */}
+      {/* Subtle cyan (left) & neon-pink (right) ambient lighting wash over the animation */}
       <div
-        className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-[#040611]/90 via-transparent to-[#040611]/65"
+        className="pointer-events-none absolute inset-0 z-10 mix-blend-screen bg-[radial-gradient(ellipse_48%_60%_at_6%_45%,rgba(56,217,245,0.22),transparent_70%),radial-gradient(ellipse_48%_60%_at_94%_45%,rgba(255,46,159,0.22),transparent_70%)]"
+        aria-hidden="true"
+      />
+
+      {/* Delicate feminine neon corner blooms, brackets & twinkling sparkles */}
+      <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-hidden="true">
+        {/* Soft corner glow blooms */}
+        <div className="absolute -top-16 -left-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(255,46,159,0.32),transparent_68%)] blur-2xl" />
+        <div className="absolute -top-16 -right-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(56,217,245,0.28),transparent_68%)] blur-2xl" />
+        <div className="absolute -bottom-16 -left-16 h-60 w-60 rounded-full bg-[radial-gradient(circle,rgba(56,217,245,0.24),transparent_68%)] blur-2xl" />
+        <div className="absolute -bottom-16 -right-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(255,98,186,0.34),transparent_68%)] blur-2xl" />
+
+        {/* Delicate glowing corner arcs / hairlines */}
+        <span className="absolute top-20 left-5 h-10 w-10 rounded-tl-xl border-t border-l border-[#FF62BA]/55 shadow-[-4px_-4px_14px_rgba(255,46,159,0.35)] sm:left-8" />
+        <span className="absolute top-20 right-5 h-10 w-10 rounded-tr-xl border-t border-r border-[#38D9F5]/55 shadow-[4px_-4px_14px_rgba(56,217,245,0.35)] sm:right-8" />
+        <span className="absolute bottom-6 left-5 h-10 w-10 rounded-bl-xl border-b border-l border-[#38D9F5]/50 shadow-[-4px_4px_14px_rgba(56,217,245,0.3)] sm:left-8" />
+        <span className="absolute bottom-6 right-5 h-10 w-10 rounded-br-xl border-b border-r border-[#FF62BA]/55 shadow-[4px_4px_14px_rgba(255,46,159,0.35)] sm:right-8" />
+
+        {/* Twinkling corner sparkles */}
+        <span className="animate-sparkle absolute top-[5.6rem] left-[4.1rem] text-sm text-[#FF72C6] drop-shadow-[0_0_8px_#FF2E9F] sm:left-[4.9rem]">✦</span>
+        <span className="animate-sparkle-delay absolute top-[7.5rem] left-[2.2rem] text-[10px] text-[#7EE8FF] drop-shadow-[0_0_8px_#38D9F5] sm:left-[3rem]">✧</span>
+        <span className="animate-sparkle-delay absolute top-[5.8rem] right-[4.2rem] text-sm text-[#7EE8FF] drop-shadow-[0_0_8px_#38D9F5] sm:right-[5rem]">✦</span>
+        <span className="animate-sparkle absolute bottom-[2.2rem] right-[4.3rem] text-sm text-[#FF72C6] drop-shadow-[0_0_8px_#FF2E9F] sm:right-[5.1rem]">✦</span>
+        <span className="animate-sparkle-delay absolute bottom-[4.1rem] right-[2.2rem] text-[10px] text-[#FF62BA] drop-shadow-[0_0_8px_#FF2E9F] sm:right-[3rem]">✧</span>
+        <span className="animate-sparkle absolute bottom-[2.4rem] left-[4.1rem] text-xs text-[#7EE8FF] drop-shadow-[0_0_8px_#38D9F5] sm:left-[4.9rem]">✦</span>
+      </div>
+      <div
+        className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-[#05040A]/90 via-transparent to-[#05040A]/65"
         aria-hidden="true"
       />
       <div
@@ -279,17 +410,20 @@ export function CinematicVideoSection() {
           ref={beat1Ref}
           className="absolute bottom-20 left-6 right-6 max-w-2xl sm:left-10"
         >
-          <p className="mb-3 font-mono text-[11px] font-semibold tracking-[0.26em] text-cyan-300 uppercase drop-shadow-[0_0_12px_rgba(34,211,238,0.6)]">
-            01 — The Challenge
+          <p className="rr-eyebrow mb-3 text-[#8ED6FF]">
+            01 · The challenge
           </p>
-          <h1 className="font-display text-3xl leading-[1.08] font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)] sm:text-5xl lg:text-6xl">
-            UNDERSTANDING A NEW CODEBASE{" "}
-            <span className="bg-gradient-to-r from-violet-300 via-cyan-300 to-blue-400 bg-clip-text text-transparent">
-              IS HARD.
-            </span>
+          <h1 className="rr-hero-title">
+            <span className="rr-neon-cyan">Understand the code.</span>
+            <br />
+            <span className="rr-neon-pink">See the bigger picture.</span>
           </h1>
-          <p className="mt-4 font-mono text-[11px] tracking-[0.2em] text-slate-300/90 uppercase">
-            Scroll slowly to control the story ↓
+          <p className="rr-lead mt-4 max-w-lg text-[#EAEBF0]/85 drop-shadow-[0_2px_14px_rgba(0,0,0,0.85)]">
+            Turn unfamiliar GitHub repositories into clear structure,
+            dependencies, and readable source insights.
+          </p>
+          <p className="mt-5 font-mono text-xs text-[#A1A6B5]">
+            Scroll to move through the story ↓
           </p>
         </div>
 
@@ -298,16 +432,14 @@ export function CinematicVideoSection() {
           ref={beat2Ref}
           className="absolute top-1/2 left-6 -translate-y-1/2 space-y-4 opacity-0 sm:left-10"
         >
-          <p className="font-mono text-[11px] font-semibold tracking-[0.26em] text-violet-300 uppercase">
-            02 — Codebase Chaos
-          </p>
+          <p className="rr-eyebrow text-[#FF62BA]">02 · Codebase chaos</p>
           <div className="space-y-3">
             {CHAOS_LABELS.map((label) => (
               <div
                 key={label}
-                className="overlay-item flex items-center gap-3 font-display text-2xl font-bold tracking-tight text-white drop-shadow-[0_4px_22px_rgba(0,0,0,0.9)] sm:text-4xl"
+                className="overlay-item flex items-center gap-3 font-display text-[clamp(1.35rem,2.9vw,2.25rem)] font-medium tracking-[-0.02em] text-[#EAEBF0] drop-shadow-[0_4px_22px_rgba(0,0,0,0.88)]"
               >
-                <span className="h-2 w-2 rounded-full bg-violet-400 shadow-[0_0_12px_#a78bfa]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#FF2E9F]" />
                 <span>{label}</span>
               </div>
             ))}
@@ -336,9 +468,11 @@ export function CinematicVideoSection() {
             <GlowButton
               type="button"
               onClick={() => {
-                document
-                  .getElementById("scene-5")
-                  ?.scrollIntoView({ behavior: "smooth" });
+                window.dispatchEvent(
+                  new CustomEvent("reporadar:analyze-url", {
+                    detail: { url: "https://github.com/psf/requests" },
+                  })
+                );
               }}
               className="shrink-0 !py-2.5 !text-xs"
             >
@@ -353,28 +487,20 @@ export function CinematicVideoSection() {
           ref={beat4Ref}
           className="absolute top-1/2 left-6 right-6 max-w-xl -translate-y-1/2 space-y-4 opacity-0 sm:left-10"
         >
-          <p className="font-mono text-[11px] font-semibold tracking-[0.26em] text-cyan-300 uppercase">
-            04 — Activation
-          </p>
-          <h2 className="font-display text-3xl leading-[1.08] font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)] sm:text-5xl">
-            LET REPO RADAR{" "}
-            <span className="bg-gradient-to-r from-cyan-300 to-violet-400 bg-clip-text text-transparent">
-              DO THE THINKING.
-            </span>
+          <p className="rr-eyebrow text-cyan-300/90">04 · Activation</p>
+          <h2 className="rr-scene-title rr-neon-cyan">
+            Let RepoRadar map the structure for you.
           </h2>
           {/* Scroll-synced scanning indicator */}
           <div className="max-w-sm space-y-1.5 pt-1">
-            <div className="flex items-center justify-between font-mono text-[11px] text-cyan-200">
-              <span className="flex items-center gap-2">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]" />
-                Scanning repository structure…
-              </span>
-              <span ref={scanPctRef}>0%</span>
+            <div className="flex items-center justify-between font-mono text-xs text-slate-200">
+              <span>Scanning repository structure…</span>
+              <span ref={scanPctRef} className="text-cyan-300">0%</span>
             </div>
-            <div className="h-1 w-full overflow-hidden rounded-full bg-slate-800/80">
+            <div className="h-[2px] w-full overflow-hidden rounded-full bg-slate-700/80">
               <div
                 ref={scanFillRef}
-                className="h-full bg-gradient-to-r from-violet-500 via-cyan-400 to-blue-400"
+                className="h-full bg-gradient-to-r from-[#8ED6FF] to-[#FF2E9F]"
                 style={{ width: "0%" }}
               />
             </div>
@@ -386,17 +512,15 @@ export function CinematicVideoSection() {
           ref={beat5Ref}
           className="absolute inset-x-6 bottom-20 flex flex-col gap-5 opacity-0 sm:inset-x-10 lg:flex-row lg:items-end lg:justify-between"
         >
-          <div className="space-y-2.5">
-            <p className="font-mono text-[11px] font-semibold tracking-[0.26em] text-cyan-300 uppercase">
-              05 — Intelligence Mapped
-            </p>
+          <div className="space-y-3">
+            <p className="rr-eyebrow text-slate-200">05 · Intelligence mapped</p>
             <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
               {TRANSFORM_FEATURES.map((feat) => (
                 <div
                   key={feat}
-                  className="overlay-item flex items-center gap-2.5 font-mono text-xs font-medium text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)] sm:text-sm"
+                  className="overlay-item flex items-center gap-2.5 font-sans text-sm font-medium text-[#f4f6fb] drop-shadow-[0_2px_14px_rgba(0,0,0,0.92)]"
                 >
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]" />
+                  <span className="h-1 w-1 shrink-0 rounded-full bg-cyan-300" />
                   <span>{feat}</span>
                 </div>
               ))}
@@ -409,24 +533,19 @@ export function CinematicVideoSection() {
           ref={beat6Ref}
           className="pointer-events-auto absolute bottom-20 left-6 right-6 flex flex-col items-start gap-5 opacity-0 sm:left-10"
         >
-          <p className="font-mono text-[11px] font-semibold tracking-[0.26em] text-violet-300 uppercase">
-            06 — Clarity Achieved
-          </p>
-          <h2 className="max-w-3xl font-display text-3xl leading-[1.06] font-bold tracking-tight text-white drop-shadow-[0_4px_26px_rgba(0,0,0,0.92)] sm:text-5xl lg:text-6xl">
-            FROM CODE CHAOS{" "}
-            <span className="bg-gradient-to-r from-cyan-300 via-blue-300 to-violet-400 bg-clip-text text-transparent">
-              TO CLARITY.
-            </span>
+          <p className="rr-eyebrow text-slate-300">06 · Clarity achieved</p>
+          <h2 className="rr-scene-title max-w-2xl rr-neon-pink">
+            From code chaos to clear architecture.
           </h2>
           <GlowButton
             type="button"
             onClick={() => {
               document
-                .getElementById("scene-5")
+                .getElementById("dashboard-workspace")
                 ?.scrollIntoView({ behavior: "smooth" });
             }}
           >
-            Analyze Your Repository
+            Analyze your repository
             <ArrowRight className="h-4 w-4" />
           </GlowButton>
         </div>
@@ -439,7 +558,7 @@ export function CinematicVideoSection() {
       >
         <div
           ref={progressLineRef}
-          className="h-full bg-gradient-to-r from-violet-500 via-cyan-400 to-blue-500 shadow-[0_0_10px_rgba(34,211,238,0.8)]"
+          className="h-full bg-gradient-to-r from-[#4CA8FF] via-[#8ED6FF] to-[#FF2E9F] shadow-[0_0_10px_rgba(142, 214, 255,0.75)]"
           style={{ width: "0%" }}
         />
       </div>

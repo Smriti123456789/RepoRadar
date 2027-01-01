@@ -4,7 +4,7 @@ export function Footer() {
   return (
     <footer
       id="about"
-      className="relative z-20 border-t border-violet-500/15 bg-[#040409] py-12"
+      className="relative z-20 border-t border-[#A1A6B5]/14 bg-[#07060C] py-12"
     >
       <div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 px-4 sm:px-6 md:flex-row md:items-center lg:px-8">
         <div className="space-y-3">
