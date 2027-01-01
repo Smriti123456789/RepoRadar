@@ -83,9 +83,10 @@ export function ArchitectureGraph({
     () =>
       edges.map((edge, idx) => ({
         ...edge,
+        animated: true,
         style: {
           stroke: idx % 3 === 0 ? "#e6a682" : "#9db4e8",
-          strokeWidth: 1.6,
+          strokeWidth: 1.8,
           strokeDasharray: "6 6",
         },
       })),

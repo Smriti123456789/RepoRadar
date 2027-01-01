@@ -352,12 +352,6 @@ export function CinematicVideoSection() {
         <div className="absolute -bottom-16 -left-16 h-60 w-60 rounded-full bg-[radial-gradient(circle,rgba(56,217,245,0.24),transparent_68%)] blur-2xl" />
         <div className="absolute -bottom-16 -right-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(255,98,186,0.34),transparent_68%)] blur-2xl" />
 
-        {/* Delicate glowing corner arcs / hairlines */}
-        <span className="absolute top-20 left-5 h-10 w-10 rounded-tl-xl border-t border-l border-[#FF62BA]/55 shadow-[-4px_-4px_14px_rgba(255,46,159,0.35)] sm:left-8" />
-        <span className="absolute top-20 right-5 h-10 w-10 rounded-tr-xl border-t border-r border-[#38D9F5]/55 shadow-[4px_-4px_14px_rgba(56,217,245,0.35)] sm:right-8" />
-        <span className="absolute bottom-6 left-5 h-10 w-10 rounded-bl-xl border-b border-l border-[#38D9F5]/50 shadow-[-4px_4px_14px_rgba(56,217,245,0.3)] sm:left-8" />
-        <span className="absolute bottom-6 right-5 h-10 w-10 rounded-br-xl border-b border-r border-[#FF62BA]/55 shadow-[4px_4px_14px_rgba(255,46,159,0.35)] sm:right-8" />
-
         {/* Twinkling corner sparkles */}
         <span className="animate-sparkle absolute top-[5.6rem] left-[4.1rem] text-sm text-[#FF72C6] drop-shadow-[0_0_8px_#FF2E9F] sm:left-[4.9rem]">✦</span>
         <span className="animate-sparkle-delay absolute top-[7.5rem] left-[2.2rem] text-[10px] text-[#7EE8FF] drop-shadow-[0_0_8px_#38D9F5] sm:left-[3rem]">✧</span>

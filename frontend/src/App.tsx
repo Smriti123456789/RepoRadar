@@ -8,7 +8,7 @@ import { Footer } from "./components/layout/Footer";
 
 export function App() {
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#05040A] text-[#F4F6FB]">
+    <div className="relative min-h-screen overflow-x-clip bg-[#170F21] text-[#FFF5FC]">
       <ThreeAtmosphere />
       <NeonCursorTrail />
       <Navbar />

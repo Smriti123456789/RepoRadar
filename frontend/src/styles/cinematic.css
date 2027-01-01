@@ -1,18 +1,27 @@
 @layer base {
   :root {
-    --font-display: "Sora", system-ui, sans-serif;
-    --font-sans: "DM Sans", system-ui, sans-serif;
-    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+    --font-display: "Vanguard CF", "Vanguard", "Barlow Condensed", sans-serif;
+    --font-sans: "Athelas", "Lora", Georgia, serif;
+    --font-mono: "Geist Mono", ui-monospace, monospace;
 
-    /* Refined Plum × Soft Pink × Lavender Palette */
-    --rr-bg-void: #0e0b16;
-    --rr-bg-plum: #1b1328;
-    --rr-bg-card: #231932;
-    --rr-border: rgba(216, 180, 254, 0.16);
-    --rr-pink: #f5a3cc;
-    --rr-lavender: #c9b2f7;
-    --rr-pearl: #f6f4fa;
-    --rr-muted: #9f96b3;
+    /* Midnight Sakura Design System */
+    --rr-bg-void: #170f21;
+    --rr-bg-plum: #251a34;
+    --rr-bg-card: #372545;
+    --rr-bg-editor: #180f25;
+    --rr-border: rgba(240, 223, 255, 0.1);
+    --rr-pink: #ffacd5;
+    --rr-blush: #ffb5db;
+    --rr-baby-pink: #ffd2e8;
+    --rr-lavender: #bba7ed;
+    --rr-lilac: #c9acde;
+    --rr-pearl: #fff5fc;
+    --rr-body: #d0bfdc;
+    --rr-muted: #afa0bb;
+    --rr-stat: #ffd3eb;
+    --rr-sage: #6fb392;
+    --rr-amber: #dfb36a;
+    --rr-red: #d97777;
   }
 
   html {
@@ -23,10 +32,11 @@
   }
 
   body {
-    background:
-      radial-gradient(ellipse 75% 50% at 10% 10%, rgba(120, 48, 92, 0.32), transparent 65%),
-      radial-gradient(ellipse 65% 45% at 88% 12%, rgba(92, 58, 138, 0.24), transparent 65%),
-      var(--rr-bg-void);
+    background-color: #170f21;
+    background-image:
+      radial-gradient(ellipse 50% 36% at 0 36%, #a4499140, transparent),
+      radial-gradient(ellipse 55% 34% at 100% 66%, #8959d74a, transparent);
+    background-attachment: fixed;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -44,57 +54,136 @@
 
 .rr-hero-title {
   font-family: var(--font-display);
-  font-size: clamp(2.3rem, 4.8vw, 4.25rem);
+  font-size: clamp(2.8rem, 6vw, 5.2rem);
   font-weight: 700;
-  line-height: 1.04;
-  letter-spacing: -0.03em;
+  line-height: 0.96;
+  letter-spacing: 0.01em;
 }
 
 .rr-scene-title {
   font-family: var(--font-display);
-  font-size: clamp(1.85rem, 3.6vw, 3.2rem);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
+  font-size: clamp(2.1rem, 4.2vw, 3.8rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
 }
 
 .rr-lead {
   font-family: var(--font-sans);
-  font-size: clamp(0.95rem, 1.2vw, 1.1rem);
-  line-height: 1.6;
+  font-size: clamp(0.98rem, 1.2vw, 1.12rem);
+  line-height: 1.65;
 }
 
 .rr-eyebrow {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: 0.6875rem;
+  font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .rr-neon-cyan {
-  color: #f6f4fa;
+  color: #fff5fc;
 }
 
+/* Midnight Sakura Heading Gradient — Peach to Pink to Lavender */
 .rr-neon-pink {
-  background: linear-gradient(90deg, #f7b2d9 0%, #d8b4fe 100%);
+  background: linear-gradient(110deg, #ffdbb6, #ffafc7 45%, #dec4ff 85%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-/* Soft plum panel matching the reference design */
+/* Midnight Sakura Analyzer Background */
+.ms-analyzer-bg {
+  background:
+    radial-gradient(ellipse at 80% 45%, #69437b88, transparent 60%),
+    linear-gradient(140deg, #372340, #211833 55%, #422346);
+}
+
+/* Midnight Sakura Primary Button Gradient */
+.ms-btn-primary {
+  background: linear-gradient(110deg, #ffb5da, #d7baff);
+  color: #170f21;
+  transition: transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ms-btn-primary:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 8px 24px rgba(255, 172, 213, 0.28);
+}
+
+/* Midnight Sakura Progress Gradient */
+.ms-progress-gradient {
+  background: linear-gradient(90deg, #ff8acb, #e2c6ff);
+}
+
+/* Midnight Sakura Glassmorphism Card */
 .glass-panel {
-  background: rgba(31, 22, 46, 0.86);
-  border: 1px solid var(--rr-border);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 14px 36px rgba(6, 4, 14, 0.45);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  background: #291e39b8;
+  border: 1px solid #f0dfff1a;
+  border-radius: 26px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 18px 42px rgba(10, 6, 18, 0.45);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .glass-panel:hover {
-  border-color: rgba(245, 163, 204, 0.3);
+  border-color: rgba(255, 172, 213, 0.26);
+}
+
+@keyframes ms-ambient-shift {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+.ms-ambient {
+  animation: ms-ambient-shift 12s ease-in-out infinite;
+}
+
+@keyframes ms-ripple-out {
+  0% {
+    transform: translate(-50%, -50%) scale(0.8);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(3.4);
+    opacity: 0;
+  }
+}
+
+@keyframes ms-arrow-launch {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+  40% {
+    transform: translateY(-28px) scale(1.15);
+    opacity: 0;
+  }
+  41% {
+    transform: translateY(24px) scale(0.85);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.ms-ripple-active {
+  animation: ms-ripple-out 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ms-arrow-launched {
+  animation: ms-arrow-launch 0.85s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes subtle-breathe {
