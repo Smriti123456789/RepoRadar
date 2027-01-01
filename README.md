@@ -15,17 +15,80 @@
   </p>
 </div>
 
-Paste a GitHub URL or enter `owner/repo`. RepoRadar reads the repository through GitHub’s API and builds an interactive report in your browser. It never installs or runs the project.
+[![RepoRadar’s scroll-driven opening scene](documentation/screenshots/landing-hero.png)](https://reporadar-pied.vercel.app/)
 
-| Explore | What you can do |
-| --- | --- |
-| **Architecture** | Select a module on the map, open its files and trace sampled imports. |
-| **Code quality** | Review languages, dependencies, Python complexity and detected test files. |
-| **Security** | Check for possible secrets, suspicious scripts and known advisories for pinned dependencies via OSV. |
-| **AI assistance** | Ask Ezra a coding question or use the report assistant to explain an open file. |
-| **Reports** | Copy a Markdown summary or download the analysis as JSON. |
+## Explore a repository in a minute
 
-> **Live demo** · Public repositories work without an account. Sign-in is a preview on Vercel. GitHub connection requires a configured GitHub App and account storage.
+Open [the analyzer](https://reporadar-pied.vercel.app/#scene-5), enter `psf/requests` and select **Analyze Repository**. Try finding where a request starts, which modules it touches and what you would review before installing the library.
+
+> **Public demo** · Explore public repositories as a guest. Sign-in is a preview on Vercel. [Connecting a GitHub account](documentation/github.md) requires a configured GitHub App and account storage.
+
+![A real Requests report showing files, languages, modules and project history](documentation/screenshots/overview.png)
+
+| 01 · Read the source | 02 · Map the architecture |
+| :--- | :--- |
+| ![Requests file tree and README preview](documentation/screenshots/dashboard-explorer.png) | ![Interactive module map for Requests](documentation/screenshots/architecture-graph.png) |
+| Filter paths, open a file and read it alongside the repository tree. | Select a module to inspect its files and follow sampled imports. |
+| **03 · Review security** | **04 · Ask about the code** |
+| ![Scan results and coverage limits](documentation/screenshots/security.png) | ![Gemini explaining Requests in the report](documentation/screenshots/assistant.png) |
+| Check for possible secrets, suspicious scripts and known dependency advisories. Read the coverage notes with the findings. | Ask the report assistant about the selected file. Try *“What does this function return when a request fails?”* |
+
+Copy the report as Markdown for a pull request or download the JSON for further analysis.
+
+### Meet Ezra
+
+Open **Ezra** from the bottom corner for general coding questions, even before you choose a repository. For a question about the file on screen, use **AI Code Assistant** inside the report.
+
+![Ezra answering a question about choosing a Python library](documentation/screenshots/ezra.png)
+
+<details>
+<summary><strong>Behind the opening scroll · Two frames from the film</strong></summary>
+
+| Activation | Clarity |
+| :---: | :---: |
+| ![RepoRadar begins mapping the project](documentation/screenshots/cinematic-activation.png) | ![The project takes shape as an architecture map](documentation/screenshots/cinematic-clarity.png) |
+
+[Watch the scroll story](https://reporadar-pied.vercel.app/)
+
+</details>
+
+## How analysis works
+
+```mermaid
+flowchart LR
+    A["GitHub URL or owner/repo"] --> B{"Valid input?"}
+    B -->|No| C["Show correction"]
+    C --> A
+    B -->|Yes| D["Read GitHub metadata and file tree"]
+    D --> E["Sample source files"]
+    E --> F["Stream report to browser"]
+    classDef pink fill:#49243F,stroke:#FFACD5,color:#FFF5FC
+    classDef violet fill:#251A34,stroke:#D7BAFF,color:#FFF5FC
+    class A,F pink
+    class B,C,D,E violet
+```
+
+RepoRadar reads files through GitHub’s API. It never installs dependencies or executes the repository. The initial report works without Gemini.
+
+### Where your data goes
+
+```mermaid
+flowchart TD
+    UI["React and TypeScript"] <-->|"JSON and progress events"| API["FastAPI"]
+    API -->|"Repository and file requests"| GH["GitHub REST API"]
+    API -->|"Pinned dependencies during a scan"| OSV["OSV"]
+    API -->|"Chat and optional file context"| AI["Google Gemini"]
+    classDef pink fill:#49243F,stroke:#FFACD5,color:#FFF5FC
+    classDef violet fill:#251A34,stroke:#D7BAFF,color:#FFF5FC
+    class UI,API pink
+    class GH,OSV,AI violet
+```
+
+## What the report covers
+
+Import analysis samples up to 10 source files. The security scan checks up to 40 selected files. Findings need human review, and a clean report cannot guarantee safety.
+
+Gemini receives chat messages and, for repository questions, metadata and up to 4,000 characters of the open file. Security scans may send dependency names and versions to OSV.
 
 ## Run locally
 
@@ -58,9 +121,3 @@ Open [RepoRadar](http://127.0.0.1:5173/), select **Analyze** and try `psf/reques
 - **Tests** — In `backend`, run `.\.venv\Scripts\python.exe -m unittest discover -s tests`. In `frontend`, run `npm run build`.
 
 </details>
-
-## What the report covers
-
-Import analysis samples up to 10 source files. The security scan checks up to 40 selected files. Findings need human review, and a clean report cannot guarantee safety.
-
-Gemini receives chat messages and, for repository questions, metadata and up to 4,000 characters of the open file. Security scans may send dependency names and versions to OSV.
