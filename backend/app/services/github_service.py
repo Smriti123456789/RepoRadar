@@ -11,7 +11,6 @@ from typing import Any, Callable
 
 from fastapi import HTTPException
 
-from app.core.config import settings
 
 GITHUB_API_BASE = "https://api.github.com"
 
@@ -39,7 +38,8 @@ KEY_CONFIG_FILES = {
     "makefile",
 }
 
-DOC_FILES = {"readme.md", "readme.rst", "readme.txt", "contributing.md", "changelog.md"}
+DOC_FILES = {"readme", "readme.md", "readme.rst", "readme.txt", "readme.mdx", "readme.adoc",
+             "contributing.md", "changelog.md"}
 
 LANGUAGE_COLORS = [
     "bg-[#8ED6FF]",
@@ -106,13 +106,13 @@ def _github_headers() -> dict[str, str]:
         "User-Agent": "RepoRadar/1.0",
         "X-GitHub-Api-Version": "2022-11-28",
     }
-    if settings.github_token:
-        headers["Authorization"] = f"Bearer {settings.github_token}"
     return headers
 
 
-def _fetch_github_json(url: str) -> Any:
+def _fetch_github_json(url: str, token=None) -> Any:
     req = urllib.request.Request(url, headers=_github_headers(), method="GET")
+    if token:
+        req.add_unredirected_header("Authorization", f"Bearer {token}")
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
             return json.loads(resp.read().decode("utf-8"))
@@ -126,7 +126,7 @@ def _fetch_github_json(url: str) -> Any:
         if exc.code == 404:
             raise HTTPException(
                 status_code=404,
-                detail="Repository or file not found. It may not exist or may be private (configure GITHUB_TOKEN in backend/.env for private access).",
+                detail="Repository or file not found. It may not exist or may be private (connect GitHub and grant repository access).",
             ) from exc
         if exc.code == 403 and (
             "rate limit" in body.lower()
@@ -134,14 +134,14 @@ def _fetch_github_json(url: str) -> Any:
         ):
             raise HTTPException(
                 status_code=429,
-                detail="GitHub API rate limit exceeded. Add a GITHUB_TOKEN in backend/.env to increase limits (5,000 req/hr), or wait and retry.",
+                detail="GitHub API rate limit exceeded. Wait and retry or connect GitHub.",
             ) from exc
         if exc.code == 409:
             return {"_empty_repo": True}
         if exc.code == 401:
             raise HTTPException(
                 status_code=401,
-                detail="GitHub authentication failed. Check GITHUB_TOKEN in backend/.env.",
+                detail="GitHub authentication failed. Reconnect your account.",
             ) from exc
 
         raise HTTPException(
@@ -335,6 +335,7 @@ def _inspect_dependencies_and_code(
     repo: str,
     default_branch: str,
     blobs: list[dict[str, Any]],
+    token=None,
 ) -> dict[str, Any]:
     """Fetch a bounded sample of source files for real AST (Python) and static (JS/TS) analysis."""
     sample_files = _select_sample_sources(blobs)
@@ -355,7 +356,7 @@ def _inspect_dependencies_and_code(
     for item in sample_files:
         path = item["path"]
         try:
-            content_resp = fetch_file_content(owner, repo, path, default_branch)
+            content_resp = fetch_file_content(owner, repo, path, default_branch, token)
         except HTTPException:
             # Stop early on rate limit or auth errors so analysis still returns cleanly
             break
@@ -535,7 +536,7 @@ def _build_architecture_graph(
 
 
 def analyze_repository(
-    raw_url: str, on_progress: ProgressCallback | None = None
+    raw_url: str, on_progress: ProgressCallback | None = None, token=None
 ) -> dict[str, Any]:
     """Fetch real GitHub repo metadata, contributors, languages, tree, and grounded code insights."""
     emit = on_progress or (lambda _stage, _detail: None)
@@ -546,12 +547,12 @@ def analyze_repository(
     quoted_repo = urllib.parse.quote(repo, safe="")
 
     emit("metadata", f"Fetching metadata for {owner}/{repo}")
-    repo_data = _fetch_github_json(f"{GITHUB_API_BASE}/repos/{quoted_owner}/{quoted_repo}")
+    repo_data = _fetch_github_json(f"{GITHUB_API_BASE}/repos/{quoted_owner}/{quoted_repo}", token)
     default_branch = repo_data.get("default_branch") or "main"
 
     emit("languages", "Fetching language byte breakdown")
     languages_raw = _fetch_github_json(
-        f"{GITHUB_API_BASE}/repos/{quoted_owner}/{quoted_repo}/languages"
+        f"{GITHUB_API_BASE}/repos/{quoted_owner}/{quoted_repo}/languages", token
     )
     if not isinstance(languages_raw, dict):
         languages_raw = {}
@@ -585,7 +586,7 @@ def analyze_repository(
 
     emit("tree", f"Fetching directory tree ({default_branch})")
     tree_resp = _fetch_github_json(
-        f"{GITHUB_API_BASE}/repos/{quoted_owner}/{quoted_repo}/git/trees/{urllib.parse.quote(default_branch, safe='')}?recursive=1"
+        f"{GITHUB_API_BASE}/repos/{quoted_owner}/{quoted_repo}/git/trees/{urllib.parse.quote(default_branch, safe='')}?recursive=1", token
     )
     if tree_resp.get("_empty_repo"):
         tree_entries: list[dict[str, Any]] = []
@@ -599,7 +600,7 @@ def analyze_repository(
     if tree_entries:
         try:
             contrib_raw = _fetch_github_json(
-                f"{GITHUB_API_BASE}/repos/{quoted_owner}/{quoted_repo}/contributors?per_page=8"
+                f"{GITHUB_API_BASE}/repos/{quoted_owner}/{quoted_repo}/contributors?per_page=8", token
             )
             if isinstance(contrib_raw, list):
                 for c in contrib_raw[:8]:
@@ -655,7 +656,7 @@ def analyze_repository(
 
     emit("dependencies", "Inspecting source files for imports & Python AST metrics")
     code_analysis = (
-        _inspect_dependencies_and_code(owner, repo, default_branch, blobs)
+        _inspect_dependencies_and_code(owner, repo, default_branch, blobs, token)
         if blobs
         else {
             "python_files_parsed": 0,
@@ -780,7 +781,7 @@ def analyze_repository(
 
 
 def fetch_file_content(
-    owner: str, repo: str, path: str, ref: str | None = None
+    owner: str, repo: str, path: str, ref: str | None = None, token=None
 ) -> dict[str, Any]:
     """Fetch decoded text content for a single file from the GitHub REST API."""
     clean_path = path.lstrip("/")
@@ -794,7 +795,7 @@ def fetch_file_content(
     if ref:
         url += f"?ref={urllib.parse.quote(ref, safe='')}"
 
-    data = _fetch_github_json(url)
+    data = _fetch_github_json(url, token)
     if not isinstance(data, dict) or data.get("type") != "file":
         raise HTTPException(
             status_code=400,

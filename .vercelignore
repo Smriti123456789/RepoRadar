@@ -1,0 +1,14 @@
+**/.env*
+**/node_modules
+**/__pycache__
+**/*.tsbuildinfo
+frontend/dist
+backend/tests
+.pytest_cache
+documentation
+*.md
+backend/.accounts/
+**/*.sqlite*
+**/*.db
+**/*.pem
+**/*.key

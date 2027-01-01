@@ -1,3 +1,55 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 @import "./styles/cinematic.css";
+
+body:not(:has(#security-panel)) footer a[href="#security-panel"] { display: none; }
+body:has(.rr-account[open]) { overflow: hidden; }
+.rr-account {
+  pointer-events: auto;
+  margin: auto;
+  width: min(25rem, 94vw);
+  max-height: 94dvh;
+  padding: clamp(1.25rem, 5vw, 2rem);
+  color: var(--rr-pearl);
+  background: radial-gradient(ellipse at top right, #603c62aa, transparent 65%), #251a34f5;
+  border: 1px solid #f0dfff35;
+  border-radius: 1.75rem;
+  box-shadow: inset 0 1px #ffffff22, 0 30px 85px #09031399;
+}
+.rr-account::backdrop { background: #0e071bbf; backdrop-filter: blur(12px); }
+.rr-account label { min-width: 0; }
+.rr-account input, .account-action {
+  display: block;
+  width: 100%;
+  padding: .8rem .95rem;
+  font-size: 1rem;
+  border-radius: .85rem;
+}
+.rr-account label > input { margin-top: .5rem; }
+.rr-account input {
+  background: #170f2180;
+  border: 1px solid #f0dfff44;
+  color-scheme: dark;
+}
+.rr-account input:focus { outline: 2px solid var(--rr-pink); }
+.rr-account button:enabled { cursor: pointer; }
+.account-action {
+  font-weight: bold;
+  color: var(--rr-bg-void);
+  background: linear-gradient(110deg, var(--rr-blush), #d7baff);
+}
+.account-action:hover { filter: brightness(1.08); }
+.rr-provider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  min-height: 42px;
+  font-size: .85rem;
+  color: var(--rr-pearl);
+  background: #ffffff09;
+  border: 1px solid #f0dfff33;
+  border-radius: .85rem;
+  transition: background .2s, border-color .2s;
+}
+.rr-provider:hover { background: #ffacd51a; border-color: var(--rr-pink); }

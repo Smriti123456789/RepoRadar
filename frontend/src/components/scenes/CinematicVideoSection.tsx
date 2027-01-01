@@ -243,10 +243,10 @@ export function CinematicVideoSection() {
       // Beat 3 (34 -> 50): GitHub discovery
       tl.fromTo(
         beat3Ref.current,
-        { opacity: 0, y: 26, scale: 0.96 },
-        { opacity: 1, y: 0, scale: 1, duration: 5 },
+        { autoAlpha: 0, y: 26, scale: 0.96 },
+        { autoAlpha: 1, y: 0, scale: 1, duration: 5 },
         34
-      ).to(beat3Ref.current, { opacity: 0, y: -20, duration: 5 }, 46);
+      ).to(beat3Ref.current, { autoAlpha: 0, y: -20, duration: 5 }, 46);
 
       // Beat 4 (50 -> 66): RepoRadar activation
       tl.fromTo(
@@ -276,8 +276,8 @@ export function CinematicVideoSection() {
       // Beat 6 (86 -> 100): Final moment
       tl.fromTo(
         beat6Ref.current,
-        { opacity: 0, y: 24, scale: 0.97 },
-        { opacity: 1, y: 0, scale: 1, duration: 6 },
+        { autoAlpha: 0, y: 24, scale: 0.97 },
+        { autoAlpha: 1, y: 0, scale: 1, duration: 6 },
         86
       ).to(beat6Ref.current, { opacity: 1, y: 0, duration: 8 }, 92);
     }, section);
@@ -443,7 +443,7 @@ export function CinematicVideoSection() {
         {/* BEAT 3 — GitHub discovery */}
         <div
           ref={beat3Ref}
-          className="pointer-events-auto absolute bottom-20 left-6 right-6 max-w-xl opacity-0 sm:left-10"
+          className="invisible pointer-events-auto absolute bottom-20 left-6 right-6 max-w-xl opacity-0 sm:left-10"
         >
           <p className="mb-3 font-mono text-[11px] font-semibold tracking-[0.26em] text-cyan-300 uppercase">
             03 — GitHub Discovery
@@ -525,7 +525,7 @@ export function CinematicVideoSection() {
         {/* BEAT 6 — Final moment */}
         <div
           ref={beat6Ref}
-          className="pointer-events-auto absolute bottom-20 left-6 right-6 flex flex-col items-start gap-5 opacity-0 sm:left-10"
+          className="invisible pointer-events-auto absolute bottom-20 left-6 right-6 flex flex-col items-start gap-5 opacity-0 sm:left-10"
         >
           <p className="rr-eyebrow text-slate-300">06 · Clarity achieved</p>
           <h2 className="rr-scene-title max-w-2xl rr-neon-pink">

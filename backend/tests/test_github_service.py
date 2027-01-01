@@ -1,8 +1,10 @@
 import unittest
+from unittest.mock import patch
 
 from app.services.github_service import (
     _build_architecture_graph,
     _build_file_tree,
+    analyze_repository,
     analyze_python_source,
     extract_jsts_imports,
     parse_github_url,
@@ -10,6 +12,15 @@ from app.services.github_service import (
 
 
 class TestGitHubService(unittest.TestCase):
+    def test_extensionless_readme(self):
+        tree = {"tree": [{"type": "blob", "path": "README", "size": 13}]}
+        with patch("app.services.github_service._fetch_github_json",
+                   side_effect=[{"default_branch": "main"}, {}, tree, []]):
+            report = analyze_repository("octocat/Hello-World")
+        self.assertEqual(report["doc_files"], ["README"])
+        docs = next(n for n in report["architecture"]["nodes"] if n["id"] == "docs-summary")
+        self.assertEqual(docs["data"]["files"], ["README"])
+
     def test_parse_github_url_valid(self) -> None:
         self.assertEqual(parse_github_url("https://github.com/psf/requests"), ("psf", "requests"))
         self.assertEqual(parse_github_url("https://github.com/psf/requests.git/"), ("psf", "requests"))

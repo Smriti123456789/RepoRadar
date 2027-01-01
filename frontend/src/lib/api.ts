@@ -1,8 +1,8 @@
 import type { Edge, Node } from "@xyflow/react";
 
-const API_BASE =
+export const API_BASE =
   (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ||
-  "http://127.0.0.1:8000/api/v1";
+  "http://127.0.0.1:8002/api/v1";
 
 export interface RepoTreeNode {
   id: string;
@@ -122,22 +122,24 @@ export interface AnalysisStageEvent {
   detail: string;
 }
 
-async function requestJson<T>(
+export async function requestJson<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
+      credentials: "include",
       ...options,
       headers: {
         "Content-Type": "application/json",
         ...(options.headers ?? {}),
       },
     });
-  } catch {
+  } catch (err) {
+    if (options.signal?.aborted) throw err;
     throw new Error(
-      `Cannot reach RepoRadar backend at ${API_BASE}. Make sure FastAPI is running on port 8000.`
+      `Cannot reach RepoRadar backend at ${API_BASE}.`
     );
   }
 
@@ -192,12 +194,12 @@ export async function analyzeRepoStream(
   try {
     response = await fetch(
       `${API_BASE}/repos/analyze/stream?url=${encodeURIComponent(url)}`,
-      { method: "GET", signal }
+      { method: "GET", signal, credentials: "include" }
     );
   } catch (err) {
     if ((err as { name?: string }).name === "AbortError") throw err;
     throw new Error(
-      `Cannot reach RepoRadar backend at ${API_BASE}. Make sure FastAPI is running on port 8000.`
+      `Cannot reach RepoRadar backend at ${API_BASE}.`
     );
   }
 
@@ -280,9 +282,9 @@ export function askRepoAi(
         full_name: analysis.repository.full_name,
         description: analysis.repository.description,
         primary_language: analysis.repository.primary_language,
-        top_directories: analysis.top_directories,
-        key_files: analysis.key_files,
-        large_files: analysis.large_files,
+        top_directories: analysis.top_directories.slice(0, 12),
+        key_files: analysis.key_files.slice(0, 12),
+        large_files: analysis.large_files.slice(0, 8),
         flat_files: analysis.flat_files.slice(0, 60),
       },
       active_file_path: activeFile?.path ?? null,
@@ -368,7 +370,7 @@ export function askEzra(
 ): Promise<{ reply: string; model: string }> {
   return requestJson<{ reply: string; model: string }>("/ezra/chat", {
     method: "POST",
-    body: JSON.stringify({ message, history }),
+    body: JSON.stringify({ message, history: history.slice(-10) }),
     signal,
   });
 }

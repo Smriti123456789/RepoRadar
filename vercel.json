@@ -1,0 +1,9 @@
+{
+  "framework": null,
+  "installCommand": "npm ci --prefix frontend",
+  "buildCommand": "VITE_GUEST_ONLY=true VITE_API_BASE_URL=/api/v1 npm run build --prefix frontend",
+  "env": { "GUEST_ONLY": "true" },
+  "outputDirectory": "frontend/dist",
+  "functions": { "api/index.py": { "includeFiles": "backend/app/**" } },
+  "rewrites": [{ "source": "/api/v1/:path*", "destination": "/api/index" }]
+}

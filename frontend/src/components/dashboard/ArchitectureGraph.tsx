@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   Controls,
@@ -8,6 +8,7 @@ import {
   type Edge,
   type Node,
   type NodeProps,
+  type ReactFlowInstance,
 } from "@xyflow/react";
 import { FileCode2, X } from "lucide-react";
 
@@ -78,8 +79,19 @@ export function ArchitectureGraph({
 }: ArchitectureGraphProps) {
   const nodeTypes = useMemo(() => ({ radarNode: RadarNode }), []);
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const flow = useRef<ReactFlowInstance | null>(null);
 
-  const styledEdges = useMemo(
+  useEffect(() => {
+    if (!container.current) return;
+    const observer = new ResizeObserver(() => {
+      void flow.current?.fitView({ padding: 0.28 });
+    });
+    observer.observe(container.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const styledEdges = useMemo<Edge[]>(
     () =>
       edges.map((edge, idx) => ({
         ...edge,
@@ -99,14 +111,17 @@ export function ArchitectureGraph({
   return (
     <div className="space-y-3">
       <div
+        ref={container}
         className={`w-full overflow-hidden rounded-2xl border border-[#d8b4fe]/14 bg-[#120e1b] ${
           interactive ? "" : "pointer-events-none"
         } ${heightClass}`}
       >
         <ReactFlow
           key={graphKey}
-          nodes={nodes}
-          edges={styledEdges}
+          defaultNodes={nodes}
+          defaultEdges={styledEdges}
+          onInit={instance => { flow.current = instance; }}
+          minZoom={0.1}
           nodeTypes={nodeTypes}
           fitView
           fitViewOptions={{ padding: 0.28 }}
@@ -119,7 +134,6 @@ export function ArchitectureGraph({
           onNodeClick={(_event, node) => {
             if (interactive) setSelectedNode(node);
           }}
-          proOptions={{ hideAttribution: true }}
         >
           <Background color="rgba(216, 180, 254, 0.08)" gap={24} size={1} />
           {interactive && <Controls showInteractive={false} />}

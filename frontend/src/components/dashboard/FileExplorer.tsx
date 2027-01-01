@@ -57,7 +57,7 @@ interface FileExplorerProps {
   owner: string;
   repo: string;
   defaultBranch: string;
-  requestedFilePath?: string | null;
+  fileRequest?: { path: string } | null;
   onActiveFileChange?: (file: { path: string; content: string } | null) => void;
 }
 
@@ -66,7 +66,7 @@ export function FileExplorer({
   owner,
   repo,
   defaultBranch,
-  requestedFilePath,
+  fileRequest,
   onActiveFileChange,
 }: FileExplorerProps) {
   const repoKey = `${owner}/${repo}@${defaultBranch}`;
@@ -108,7 +108,9 @@ export function FileExplorer({
 
   // Honor external selection requests (e.g. clicking a file inside ArchitectureGraph)
   useEffect(() => {
-    if (!requestedFilePath) return;
+    if (!fileRequest) return;
+    const requestedFilePath = fileRequest.path;
+    setFilterQuery("");
     setSelectedPath(requestedFilePath);
     // Expand parent folders along the requested path
     const parts = requestedFilePath.split("/");
@@ -121,7 +123,7 @@ export function FileExplorer({
         return next;
       });
     }
-  }, [requestedFilePath]);
+  }, [fileRequest]);
 
   // Race-condition-free file content fetch:
   // guarded by BOTH AbortController and monotonic request sequence ID.
@@ -133,6 +135,9 @@ export function FileExplorer({
     const controller = new AbortController();
 
     setLoadingFile(true);
+    setCopied(false);
+    setFileText("");
+    onActiveFileChange?.(null);
     setFileError(null);
     setFileNote(null);
 
@@ -194,7 +199,7 @@ export function FileExplorer({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Clipboard API unavailable
+      setFileNote("Clipboard access was denied. Select the code to copy it manually.");
     }
   };
 

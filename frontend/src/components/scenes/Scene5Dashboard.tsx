@@ -32,13 +32,16 @@ import { ArchitectureGraph } from "../dashboard/ArchitectureGraph";
 import { AiAssistantPreview } from "../dashboard/AiAssistantPreview";
 import { SecurityPanel } from "../dashboard/SecurityPanel";
 
+import type { User } from "../ui/AccountButton";
+import { GitHubPicker } from "../dashboard/GitHubPicker";
+
 const EXAMPLE_REPOS = [
   "https://github.com/psf/requests",
   "https://github.com/pallets/flask",
   "https://github.com/fastapi/fastapi",
 ];
 
-export function Scene5Dashboard() {
+export function Scene5Dashboard({ user }: { user: User | null }) {
   const [repoUrl, setRepoUrl] = useState("");
   const [analysis, setAnalysis] = useState<RepoAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
@@ -48,9 +51,7 @@ export function Scene5Dashboard() {
     path: string;
     content: string;
   } | null>(null);
-  const [requestedFilePath, setRequestedFilePath] = useState<string | null>(
-    null
-  );
+  const [fileRequest, setFileRequest] = useState<{ path: string } | null>(null);
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [githubTokenConfigured, setGithubTokenConfigured] = useState<
     boolean | null
@@ -76,15 +77,17 @@ export function Scene5Dashboard() {
   const handleReset = () => {
     requestRef.current?.abort();
     setLoading(false);
+    setCopiedMd(false);
     setAnalysis(null);
     setStages([]);
     setError(null);
     setActiveFile(null);
-    setRequestedFilePath(null);
+    setFileRequest(null);
     setRepoUrl("");
   };
 
   const runAnalysis = async (targetUrl: string) => {
+    document.getElementById("dashboard-workspace")?.scrollIntoView({ block: "start" });
     const trimmed = targetUrl.trim();
     if (!trimmed) {
       setError("Please enter a GitHub repository URL.");
@@ -96,10 +99,12 @@ export function Scene5Dashboard() {
     requestRef.current = controller;
 
     setLoading(true);
+    setCopiedMd(false);
+    setAnalysis(null);
     setError(null);
     setStages([]);
     setActiveFile(null);
-    setRequestedFilePath(null);
+    setFileRequest(null);
 
     try {
       const result = await analyzeRepoStream(
@@ -111,7 +116,7 @@ export function Scene5Dashboard() {
         },
         controller.signal
       );
-      setAnalysis(result);
+      if (!controller.signal.aborted) setAnalysis(result);
     } catch (err: unknown) {
       if ((err as { name?: string }).name === "AbortError") return;
       setError(
@@ -132,13 +137,13 @@ export function Scene5Dashboard() {
       const custom = event as CustomEvent<{ url?: string }>;
       const url = custom.detail?.url ?? "https://github.com/psf/requests";
       setRepoUrl(url);
-      document
-        .getElementById("dashboard-workspace")
-        ?.scrollIntoView({ behavior: "smooth" });
       void runAnalysis(url);
     };
     window.addEventListener("reporadar:analyze-url", onTrigger);
-    return () => window.removeEventListener("reporadar:analyze-url", onTrigger);
+    return () => {
+      requestRef.current?.abort();
+      window.removeEventListener("reporadar:analyze-url", onTrigger);
+    };
   }, []);
 
   const handleSubmit = (e: FormEvent) => {
@@ -147,7 +152,7 @@ export function Scene5Dashboard() {
   };
 
   const handleOpenFile = (path: string) => {
-    setRequestedFilePath(path);
+    setFileRequest({path});
     document
       .getElementById("file-explorer-panel")
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -193,7 +198,7 @@ export function Scene5Dashboard() {
       setCopiedMd(true);
       window.setTimeout(() => setCopiedMd(false), 1800);
     } catch {
-      // Clipboard unavailable
+      setError("Clipboard access was denied. Use Export JSON to save the report.");
     }
   };
 
@@ -220,7 +225,7 @@ export function Scene5Dashboard() {
 
               <p className="max-w-lg text-sm leading-relaxed text-[#D0BFDC] sm:text-base">
                 Explore the code, check dependencies and spot risks before you
-                clone a public repository.
+                clone a repository.
               </p>
 
               {/* Pill-shaped Analyze URL bar */}
@@ -233,7 +238,7 @@ export function Scene5Dashboard() {
                     onChange={(e) => setRepoUrl(e.target.value)}
                     placeholder="Paste GitHub URL or owner/repo"
                     aria-label="GitHub repository URL"
-                    className="w-full bg-transparent font-sans text-sm text-[#FFF5FC] placeholder:text-[#AFA0BB] focus:outline-none"
+                    className="min-w-0 w-full bg-transparent font-sans text-sm text-[#FFF5FC] placeholder:text-[#AFA0BB] focus:outline-none"
                   />
                   <button
                     type="submit"
@@ -269,6 +274,11 @@ export function Scene5Dashboard() {
                   ))}
                 </div>
               </form>
+              {import.meta.env.VITE_GUEST_ONLY !== "true" && <GitHubPicker user={user} disabled={loading} onSelect={name => {
+                const url = "https://github.com/" + name;
+                setRepoUrl(url);
+                void runAnalysis(url);
+              }} />}
             </div>
 
             {/* Circular anime developer portrait frame */}
@@ -333,7 +343,7 @@ export function Scene5Dashboard() {
                   onChange={(e) => setRepoUrl(e.target.value)}
                   placeholder="https://github.com/owner/repo"
                   aria-label="GitHub repository URL"
-                  className="w-full bg-transparent font-mono text-xs text-[#FFF5FC] placeholder:text-[#AFA0BB] focus:outline-none sm:text-sm"
+                  className="min-w-0 w-full bg-transparent font-mono text-xs text-[#FFF5FC] placeholder:text-[#AFA0BB] focus:outline-none sm:text-sm"
                 />
               </div>
               <GlowButton
@@ -394,7 +404,7 @@ export function Scene5Dashboard() {
           </form>
 
           {/* Honest Empty State before any repository is analyzed */}
-          {!analysis && !loading && (
+          {!analysis && !loading && !error && (
             <div className="glass-panel flex flex-col items-center justify-center space-y-4 px-6 py-16 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#FFACD5]/30 bg-[#372545]/80">
                 <Radar className="h-6 w-6 text-[#FFACD5]" />
@@ -404,7 +414,7 @@ export function Scene5Dashboard() {
                   No repository analyzed yet
                 </h4>
                 <p className="text-sm leading-relaxed text-[#D0BFDC]">
-                  Submit a public GitHub URL above (or choose one of the example
+                  Submit a GitHub URL above (or choose one of the example
                   repositories) to inspect live metadata, languages,
                   contributors, source code, dependencies, and architecture.
                 </p>
@@ -734,14 +744,14 @@ export function Scene5Dashboard() {
                   owner={analysis.repository.owner}
                   repo={analysis.repository.name}
                   defaultBranch={analysis.repository.default_branch}
-                  requestedFilePath={requestedFilePath}
+                  fileRequest={fileRequest}
                   onActiveFileChange={setActiveFile}
                 />
               </div>
 
               {/* Interactive Architecture Graph linked to actual files */}
               <div id="architecture-panel" className="scroll-mt-20 space-y-2">
-                <div className="flex items-center justify-between px-1">
+                <div className="flex flex-col gap-1 px-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <h4 className="font-display text-2xl font-bold tracking-tight text-[#FFF5FC]">
                     Architecture map
                   </h4>

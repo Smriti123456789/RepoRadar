@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Menu, Play, X } from "lucide-react";
 import { RepoRadarLogo } from "../ui/RepoRadarLogo";
+import { AccountButton, type AccountProps } from "../ui/AccountButton";
 
 const NAV_LINKS = [
   { label: "Story", href: "#cinematic-film" },
@@ -14,7 +15,7 @@ const NAV_LINKS = [
 
 const FULL_FILM_SRC = "/assets/videos/reporadar-cinematic.mp4";
 
-export function Navbar() {
+export function Navbar(account: AccountProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -45,7 +46,7 @@ export function Navbar() {
     <>
       <header className="pointer-events-none fixed top-4 left-0 right-0 z-50 flex flex-col items-center px-4">
         <div className="pointer-events-auto flex items-center gap-4 rounded-full border border-[#F0DFFF]/18 bg-[#251A34]/78 px-4 py-2 shadow-[0_14px_40px_rgba(12,6,22,0.5)] backdrop-blur-[20px]">
-          <a href="#cinematic-film" aria-label="RepoRadar Home" className="shrink-0 pr-2">
+          <a href="#cinematic-film" aria-label="RepoRadar Home" className="shrink-0 pr-2 max-[385px]:[&_span]:hidden">
             <RepoRadarLogo size={26} />
           </a>
 
@@ -56,6 +57,7 @@ export function Navbar() {
             >
               Analyze
             </a>
+            <AccountButton {...account} onOpen={() => setMenuOpen(false)} />
 
             <button
               type="button"
@@ -87,7 +89,7 @@ export function Navbar() {
             aria-label="Primary"
             className="pointer-events-auto mt-3 flex w-full max-w-xs flex-col gap-1 rounded-[24px] border border-[#F0DFFF]/18 bg-[#251A34]/92 p-3 shadow-[0_20px_50px_rgba(12,6,22,0.65)] backdrop-blur-[20px]"
           >
-            {NAV_LINKS.map((item) => (
+            {NAV_LINKS.filter(item => document.querySelector(item.href)).map((item) => (
               <a
                 key={item.label}
                 href={item.href}

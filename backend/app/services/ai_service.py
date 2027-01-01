@@ -54,7 +54,7 @@ def ask_gemini(
 
     endpoint = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{settings.gemini_model}:generateContent?key={settings.gemini_api_key}"
+        f"{settings.gemini_model}:generateContent"
     )
     payload = json.dumps(
         {
@@ -70,6 +70,7 @@ def ask_gemini(
         method="POST",
     )
 
+    req.add_unredirected_header("x-goog-api-key", settings.gemini_api_key)
     try:
         with urllib.request.urlopen(req, timeout=25) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -78,6 +79,8 @@ def ask_gemini(
             status_code=502,
             detail=f"Gemini API returned HTTP {exc.code}. Check GEMINI_API_KEY and model access.",
         ) from exc
+    except TimeoutError as exc:
+        raise HTTPException(status_code=504, detail="Gemini timed out. Please retry.") from exc
     except urllib.error.URLError as exc:
         raise HTTPException(
             status_code=502, detail=f"Network error contacting Gemini API: {exc.reason}"

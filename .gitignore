@@ -21,6 +21,7 @@ frontend/public/assets/videos/*.original.mp4
 frontend/public/assets/videos/*.opt.mp4
 
 # Environment Variables & Secrets
+backend/.accounts/
 .env
 .env.*
 !.env.example
@@ -46,3 +47,5 @@ coverage/
 .pytest_cache/
 .coverage
 htmlcov/
+
+.vercel/

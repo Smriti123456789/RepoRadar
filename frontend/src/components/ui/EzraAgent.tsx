@@ -6,7 +6,7 @@ import {
   type EzraHistoryMessage,
 } from "../../lib/api";
 
-export function EzraAgent() {
+export function EzraAgent({ firstName }: { firstName?: string }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<EzraHistoryMessage[]>([]);
@@ -45,6 +45,8 @@ export function EzraAgent() {
       const res = await askEzra(trimmed, nextHistory);
       setMessages((prev) => [...prev, { role: "model", text: res.reply }]);
     } catch (err: unknown) {
+      setMessages(nextHistory);
+      setInput(current => current || trimmed);
       setError(
         err instanceof Error ? err.message : "Unable to reach Ezra right now."
       );
@@ -60,7 +62,7 @@ export function EzraAgent() {
         <div
           role="dialog"
           aria-label="Ezra AI Agent"
-          className="glass-panel flex h-[430px] w-[calc(100vw-2.5rem)] max-w-[360px] flex-col overflow-hidden rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.75),0_0_28px_rgba(255,46,159,0.22)]"
+          className="glass-panel flex h-[430px] max-h-[calc(100dvh-7rem)] w-[calc(100vw-2.5rem)] max-w-[360px] flex-col overflow-hidden rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.75),0_0_28px_rgba(255,46,159,0.22)]"
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-[#38D9F5]/20 bg-[#0A0814]/90 px-4 py-3">
@@ -90,6 +92,7 @@ export function EzraAgent() {
                     setMessages([]);
                     setError(null);
                   }}
+                  disabled={loading}
                   aria-label="Clear chat"
                   className="rounded-lg p-1.5 text-[#A4ADC0] transition hover:bg-white/5 hover:text-[#FF72C6] cursor-pointer"
                 >
@@ -111,8 +114,9 @@ export function EzraAgent() {
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
             {messages.length === 0 && !error && (
               <div className="space-y-2 py-8 text-center">
-                <p className="font-display text-sm font-medium text-[#F4F6FB]">
-                  Hi, I&apos;m <span className="rr-neon-pink">Ezra</span>
+                <p className="font-display text-2xl font-semibold break-words text-[#F4F6FB]">
+                  {firstName ? <>Hi, <bdi className="rr-neon-pink">{firstName}</bdi>!</> :
+                    <>Hi, I&apos;m <span className="rr-neon-pink">Ezra</span>!</>}
                 </p>
                 <p className="mx-auto max-w-[240px] text-xs leading-relaxed text-[#A4ADC0]">
                   Ask me anything about code, architecture, security findings,
@@ -159,9 +163,10 @@ export function EzraAgent() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              maxLength={2000}
               placeholder="Ask Ezra anything..."
               aria-label="Message Ezra"
-              className="flex-1 rounded-xl border border-[#38D9F5]/25 bg-[#05040A] px-3 py-2 text-xs text-[#F4F6FB] placeholder:text-[#A4ADC0]/70 focus:border-[#FF62BA] focus:outline-none"
+              className="min-w-0 flex-1 rounded-xl border border-[#38D9F5]/25 bg-[#05040A] px-3 py-2 text-xs text-[#F4F6FB] placeholder:text-[#A4ADC0]/70 focus:border-[#FF62BA] focus:outline-none"
             />
             <button
               type="submit"

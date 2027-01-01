@@ -14,12 +14,12 @@ router = APIRouter(prefix="/ezra", tags=["ezra"])
 
 class EzraMessage(BaseModel):
     role: str = Field(..., pattern="^(user|model)$")
-    text: str = Field(..., min_length=1, max_length=2000)
+    text: str = Field(..., min_length=1, max_length=12000)
 
 
 class EzraChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
-    history: list[EzraMessage] = Field(default_factory=list)
+    history: list[EzraMessage] = Field(default_factory=list, max_length=10)
 
 
 def _call_ezra_gemini(message: str, history: list[EzraMessage]) -> dict[str, Any]:
@@ -46,7 +46,7 @@ def _call_ezra_gemini(message: str, history: list[EzraMessage]) -> dict[str, Any
 
     endpoint = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{settings.gemini_model}:generateContent?key={settings.gemini_api_key}"
+        f"{settings.gemini_model}:generateContent"
     )
     payload = json.dumps(
         {
@@ -63,6 +63,7 @@ def _call_ezra_gemini(message: str, history: list[EzraMessage]) -> dict[str, Any
         method="POST",
     )
 
+    req.add_unredirected_header("x-goog-api-key", settings.gemini_api_key)
     try:
         with urllib.request.urlopen(req, timeout=25) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -71,6 +72,8 @@ def _call_ezra_gemini(message: str, history: list[EzraMessage]) -> dict[str, Any
             status_code=502,
             detail=f"Gemini API returned HTTP {exc.code}. Check GEMINI_API_KEY and model access.",
         ) from exc
+    except TimeoutError as exc:
+        raise HTTPException(status_code=504, detail="Gemini timed out. Please retry.") from exc
     except urllib.error.URLError as exc:
         raise HTTPException(
             status_code=502,

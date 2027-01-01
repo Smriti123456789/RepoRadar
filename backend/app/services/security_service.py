@@ -556,6 +556,7 @@ def scan_repository_security(
     raw_url: str,
     max_files: int = DEFAULT_MAX_FILES,
     ref: str | None = None,
+    token=None,
 ) -> dict[str, Any]:
     """Perform safe static security inspection via GitHub REST API and OSV.dev (never clones or executes)."""
     owner, repo = parse_github_url(raw_url)
@@ -564,18 +565,18 @@ def scan_repository_security(
 
     now = time.time()
     with _cache_lock:
-        cached = _scan_cache.get(cache_key)
+        cached = None if token else _scan_cache.get(cache_key)
         if cached and now - cached[0] < CACHE_TTL_SECONDS:
             return cached[1]
 
     quoted_owner = urllib.parse.quote(owner, safe="")
     quoted_repo = urllib.parse.quote(repo, safe="")
-    repo_data = _fetch_github_json(f"{GITHUB_API_BASE}/repos/{quoted_owner}/{quoted_repo}")
+    repo_data = _fetch_github_json(f"{GITHUB_API_BASE}/repos/{quoted_owner}/{quoted_repo}", token)
     default_branch = ref or repo_data.get("default_branch") or "main"
 
     tree_resp = _fetch_github_json(
         f"{GITHUB_API_BASE}/repos/{quoted_owner}/{quoted_repo}/git/trees/"
-        f"{urllib.parse.quote(default_branch, safe='')}?recursive=1"
+        f"{urllib.parse.quote(default_branch, safe='')}?recursive=1", token
     )
     entries = [] if tree_resp.get("_empty_repo") else (tree_resp.get("tree", []) or [])
     tree_truncated = bool(tree_resp.get("truncated", False))
@@ -627,7 +628,7 @@ def scan_repository_security(
 
     def _inspect_one(item: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, str]], bool]:
         path = item["path"]
-        resp = fetch_file_content(owner, repo, path, default_branch)
+        resp = fetch_file_content(owner, repo, path, default_branch, token)
         if resp.get("binary") or not resp.get("content"):
             return [], [], False
         content = resp["content"]
@@ -720,7 +721,8 @@ def scan_repository_security(
         "osv_status": osv_status,
     }
 
-    with _cache_lock:
-        _scan_cache[cache_key] = (now, result)
+    if not token:
+        with _cache_lock:
+            _scan_cache[cache_key] = (now, result)
 
     return result

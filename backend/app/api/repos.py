@@ -4,7 +4,8 @@ import queue
 import threading
 from typing import Any, Iterator
 
-from fastapi import APIRouter, HTTPException, Query
+from app.api.auth import github_token
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -26,34 +27,52 @@ class FileContentRequest(BaseModel):
     ref: str | None = None
 
 
+class FilePath(BaseModel):
+    path: str = Field(max_length=4096)
+
+
+class Directory(BaseModel):
+    name: str = Field(max_length=512)
+
+
+class RepoContext(BaseModel):
+    full_name: str = Field(min_length=1, max_length=300)
+    description: str = Field(default="", max_length=4096)
+    primary_language: str = Field(default="", max_length=128)
+    top_directories: list[Directory] = Field(default_factory=list)
+    key_files: list[str] = Field(default_factory=list)
+    large_files: list[FilePath] = Field(default_factory=list)
+    flat_files: list[FilePath] = Field(default_factory=list)
+
+
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=1000)
-    repo_context: dict[str, Any]
-    active_file_path: str | None = None
-    active_file_excerpt: str | None = None
+    repo_context: RepoContext
+    active_file_path: str | None = Field(default=None, max_length=4096)
+    active_file_excerpt: str | None = Field(default=None, max_length=4000)
 
 
 @router.get("/status")
-def integration_status() -> dict[str, bool | str]:
+def integration_status(token=Depends(github_token)) -> dict[str, bool | str]:
     """Report which backend integrations are configured (never exposes secrets)."""
     return {
-        "github_token_configured": bool(settings.github_token),
+        "github_token_configured": bool(token),
         "ai_configured": bool(settings.gemini_api_key),
         "ai_model": settings.gemini_model,
     }
 
 
 @router.post("/analyze")
-async def analyze_repo_endpoint(body: AnalyzeRequest) -> dict[str, Any]:
+async def analyze_repo_endpoint(body: AnalyzeRequest, token=Depends(github_token)) -> dict[str, Any]:
     """Validate a GitHub repository URL and return real repository intelligence."""
     try:
-        return await asyncio.to_thread(analyze_repository, body.url)
+        return await asyncio.to_thread(analyze_repository, body.url, token=token)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/analyze/stream")
-def analyze_repo_stream_endpoint(url: str = Query(..., min_length=3, max_length=300)) -> StreamingResponse:
+def analyze_repo_stream_endpoint(url: str = Query(..., min_length=3, max_length=300), token=Depends(github_token)) -> StreamingResponse:
     """Stream real analysis stage updates via Server-Sent Events (no fake percentages)."""
     event_queue: queue.Queue[dict[str, Any] | None] = queue.Queue()
 
@@ -62,7 +81,7 @@ def analyze_repo_stream_endpoint(url: str = Query(..., min_length=3, max_length=
             def on_progress(stage: str, detail: str) -> None:
                 event_queue.put({"type": "stage", "stage": stage, "detail": detail})
 
-            result = analyze_repository(url, on_progress=on_progress)
+            result = analyze_repository(url, on_progress=on_progress, token=token)
             event_queue.put({"type": "result", "data": result})
         except ValueError as exc:
             event_queue.put({"type": "error", "status": 400, "detail": str(exc)})
@@ -88,17 +107,17 @@ def analyze_repo_stream_endpoint(url: str = Query(..., min_length=3, max_length=
         event_generator(),
         media_type="text/event-stream",
         headers={
-            "Cache-Control": "no-cache",
+            "Cache-Control": "private, no-store",
             "X-Accel-Buffering": "no",
         },
     )
 
 
 @router.post("/file")
-async def file_content_endpoint(body: FileContentRequest) -> dict[str, Any]:
+async def file_content_endpoint(body: FileContentRequest, token=Depends(github_token)) -> dict[str, Any]:
     """Fetch decoded text content of a repository file via GitHub API."""
     return await asyncio.to_thread(
-        fetch_file_content, body.owner, body.repo, body.path, body.ref
+        fetch_file_content, body.owner, body.repo, body.path, body.ref, token
     )
 
 
@@ -108,7 +127,7 @@ async def ask_ai_endpoint(body: AskRequest) -> dict[str, Any]:
     return await asyncio.to_thread(
         ask_gemini,
         body.question,
-        body.repo_context,
+        body.repo_context.model_dump(),
         body.active_file_path,
         body.active_file_excerpt,
     )

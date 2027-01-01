@@ -106,9 +106,10 @@ export function AiAssistantPreview({
                 type="text"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
+                maxLength={1000}
                 placeholder={`Ask about ${analysis.repository.full_name}...`}
                 aria-label="Ask AI about this repository"
-                className="flex-1 rounded-xl border border-[#8ED6FF]/25 bg-[#07060C] px-3.5 py-2.5 text-xs text-[#EAEBF0] placeholder:text-[#A1A6B5]/70 focus:border-[#8ED6FF] focus:outline-none"
+                className="min-w-0 flex-1 rounded-xl border border-[#8ED6FF]/25 bg-[#07060C] px-3.5 py-2.5 text-xs text-[#EAEBF0] placeholder:text-[#A1A6B5]/70 focus:border-[#8ED6FF] focus:outline-none"
               />
               <button
                 type="submit"
@@ -158,26 +159,22 @@ export function AiAssistantPreview({
               </div>
             )}
 
-            {!liveAnswer && !aiError && (
               <p className="text-xs leading-relaxed text-slate-400">
-                Questions are sent strictly to the FastAPI backend and grounded
-                in{" "}
+                Gemini receives your question and details about{" "}
                 <span className="font-mono text-slate-200">
                   {analysis.repository.full_name}
                 </span>
                 {activeFile ? (
                   <>
                     {" "}
-                    and currently open{" "}
+                    plus up to 4,000 characters from{" "}
                     <span className="font-mono text-cyan-300">
                       {activeFile.path}
                     </span>
                   </>
                 ) : null}
-                . If `GEMINI_API_KEY` is missing in `backend/.env`, an explicit
-                setup error is shown instead of fabricated text.
+                .
               </p>
-            )}
           </form>
         </div>
       </div>
